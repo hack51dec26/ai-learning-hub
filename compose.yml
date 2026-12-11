@@ -1,0 +1,51 @@
+services:
+  postgres:
+    image: postgres:19-alpine
+    container_name: ai-learning-hub-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-learninghub}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-hub}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      # optional: *.sql / *.sh files here run on first init
+      - ./backend/db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: ./backend
+    container_name: ai-learning-hub-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      # Spring lê cada arquivo de /run/secrets como uma propriedade (DB_URL, DB_USER, DB_PASSWORD)
+      SPRING_CONFIG_IMPORT: "optional:configtree:/run/secrets/"
+    secrets:
+      - source: db_url
+        target: DB_URL
+      - source: db_user
+        target: DB_USER
+      - source: db_password
+        target: DB_PASSWORD
+
+secrets:
+  db_url:
+    environment: DB_URL
+  db_user:
+    environment: POSTGRES_USER
+  db_password:
+    environment: POSTGRES_PASSWORD
+
+volumes:
+  pgdata:
