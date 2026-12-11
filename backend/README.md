@@ -1,7 +1,6 @@
-# KLX Learning Hub — backend (entidades + Flyway)
+# KLX Learning Hub — backend
 
-Monólito modular em Spring Boot 4.2 / Java 25 / Lombok. Por agora só há **entidades JPA**
-(sem repositórios, serviços nem controllers). O esquema vem das migrações Flyway; o Hibernate só o confere (`ddl-auto: validate`).
+Monólito modular em Spring Boot 4.2 / Java 25 / Lombok. Fase 1 concluída (fundação: sessões, parâmetros, auditoria, testes). O esquema vem das migrações Flyway; o Hibernate só o confere (`ddl-auto: validate`).
 
 ## Módulos (`com.klx.learninghub.<modulo>.domain`)
 
@@ -68,6 +67,48 @@ docker compose down -v           # apaga também os dados
 ```
 
 Sem Docker: `mvn spring-boot:run` com `DB_URL`, `DB_USER` e `DB_PASSWORD` apontando para um Postgres vazio.
+
+## API e sessões demo (Fase 1)
+
+Não há login: cada pedido a `/api/**` envia **dois cabeçalhos** (FD 3.9 — sessões, não credenciais):
+
+```
+X-Session-Email: pedro.almeida.luar.00030@example.invalid
+X-Session-Role:  TRAINING          # exatamente UM role; "TRAINING,FINANCE" -> 400
+```
+
+- Qualquer colaborador **ativo** pode atuar como `EMPLOYEE`. `MANAGER`, `TRAINING` e `FINANCE` exigem o role em `app_user_role`.
+- `@RequireRole(...)` restringe controllers/handlers; sem anotação, qualquer sessão válida. A verificação é no servidor.
+- Erros em `ProblemDetail` (RFC 9457) com `code` estável (`UNAUTHORIZED`, `FORBIDDEN`, `ROLE_COMBINATION`, `INVALID_CONFIG_VALUE`…).
+- Público: `GET /api/session/demo-users` (alimenta o seletor de sessão do frontend).
+
+| Endpoint | Role | Função |
+|---|---|---|
+| `GET /api/me` | qualquer | perfil da sessão |
+| `GET/PUT /api/config[/{key}]`, `POST /api/config/{key}/reset` | TRAINING | parâmetros (AT05) |
+| `GET /api/audit` | TRAINING | trilho de auditoria com filtros e paginação |
+
+Contrato: `docs/openapi.yaml` (também em `/v3/api-docs` e `/swagger-ui.html`).
+
+## Testes
+
+27 testes de integração com **Postgres real** (Testcontainers) e as migrações Flyway verdadeiras (`*IT`). Precisam de Docker:
+
+```bash
+cd backend && mvn test
+# sem JDK local, via Docker:
+docker run --rm --network host -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD":/app -v klx-m2:/root/.m2 \
+  -w /app -e TESTCONTAINERS_HOST_OVERRIDE=localhost maven:3.9-eclipse-temurin-25 mvn test
+```
+
+## Baseline (FD 4.1)
+
+```bash
+scripts/baseline.sh save      # guarda o estado inicializado
+# ... testar / alterar parâmetros ...
+scripts/baseline.sh verify    # compara contagens com a baseline guardada
+scripts/baseline.sh restore   # repõe a baseline (para e reinicia a app)
+```
 
 ## Convenções de mapeamento
 

@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.Map;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.Immutable;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import lombok.Getter;
@@ -16,6 +17,7 @@ import lombok.Setter;
  * <p>Tabela: audit_log. Referências a outros módulos são por id (sem @ManyToOne).
  */
 @Entity
+@Immutable   // append-only: o Hibernate nunca emite UPDATE (e o banco bloqueia UPDATE/DELETE por trigger)
 @Table(name = "audit_log")
 @Getter
 @Setter

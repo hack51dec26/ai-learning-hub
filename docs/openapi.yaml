@@ -1,0 +1,295 @@
+openapi: 3.1.0
+info:
+  title: KLX Learning Hub API
+  description: "Sessões demo: envie X-Session-Email e X-Session-Role (um único role\
+    \ por pedido)."
+  version: "0.1"
+servers:
+- url: http://localhost:8080
+  description: Generated server url
+security:
+- sessionEmail: []
+  sessionRole: []
+paths:
+  /api/config/{key}:
+    get:
+      tags:
+      - Parâmetros (AT05)
+      operationId: get
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ConfigResponse"
+    put:
+      tags:
+      - Parâmetros (AT05)
+      summary: Altera um parâmetro (validado pelo tipo e auditado)
+      operationId: update
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfigUpdateRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ConfigResponse"
+  /api/config/{key}/reset:
+    post:
+      tags:
+      - Parâmetros (AT05)
+      summary: Restaura o valor por defeito (baseline)
+      operationId: reset
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ConfigResponse"
+  /api/session/demo-users:
+    get:
+      tags:
+      - Sessão e perfil (AT15)
+      summary: Sessões demo disponíveis (público; alimenta o seletor de sessão do
+        frontend)
+      operationId: demoUsers
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DemoSessionResponse"
+  /api/me:
+    get:
+      tags:
+      - Sessão e perfil (AT15)
+      summary: Perfil da sessão atual (qualquer role)
+      operationId: me
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/MeResponse"
+  /api/config:
+    get:
+      tags:
+      - Parâmetros (AT05)
+      summary: Lista todos os parâmetros com valor atual e por defeito
+      operationId: list
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ConfigResponse"
+  /api/audit:
+    get:
+      tags:
+      - Auditoria (AT14)
+      summary: Consulta o trilho de auditoria (mais recentes primeiro)
+      operationId: search
+      parameters:
+      - name: entityType
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: entityId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: action
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageResponseAuditEntryResponse"
+components:
+  schemas:
+    ConfigUpdateRequest:
+      type: object
+      properties:
+        value:
+          $ref: "#/components/schemas/JsonNode"
+      required:
+      - value
+    JsonNode: {}
+    ConfigResponse:
+      type: object
+      properties:
+        key:
+          type: string
+        value:
+          $ref: "#/components/schemas/JsonNode"
+        defaultValue:
+          $ref: "#/components/schemas/JsonNode"
+        modified:
+          type: boolean
+        description:
+          type: string
+        updatedBy:
+          type: integer
+          format: int64
+        updatedAt:
+          type: string
+          format: date-time
+    DemoSessionResponse:
+      type: object
+      properties:
+        email:
+          type: string
+        fullName:
+          type: string
+        role:
+          type: string
+          enum:
+          - EMPLOYEE
+          - MANAGER
+          - TRAINING
+          - FINANCE
+    MeResponse:
+      type: object
+      properties:
+        employeeId:
+          type: integer
+          format: int64
+        email:
+          type: string
+        fullName:
+          type: string
+        role:
+          type: string
+          enum:
+          - EMPLOYEE
+          - MANAGER
+          - TRAINING
+          - FINANCE
+        businessUnit:
+          type: string
+        jobTitle:
+          type: string
+        managerEmail:
+          type: string
+    AuditEntryResponse:
+      type: object
+      properties:
+        auditId:
+          type: integer
+          format: int64
+        occurredAt:
+          type: string
+          format: date-time
+        actorEmployeeId:
+          type: integer
+          format: int64
+        actorRole:
+          type: string
+          enum:
+          - EMPLOYEE
+          - MANAGER
+          - TRAINING
+          - FINANCE
+        action:
+          type: string
+        entityType:
+          type: string
+        entityId:
+          type: string
+        importBatchId:
+          type: integer
+          format: int64
+        sourceRow:
+          type: integer
+          format: int32
+        before:
+          type: object
+          additionalProperties: {}
+        after:
+          type: object
+          additionalProperties: {}
+        details:
+          type: object
+          additionalProperties: {}
+    PageResponseAuditEntryResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditEntryResponse"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+  securitySchemes:
+    sessionEmail:
+      type: apiKey
+      name: X-Session-Email
+      in: header
+    sessionRole:
+      type: apiKey
+      name: X-Session-Role
+      in: header
