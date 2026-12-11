@@ -1,6 +1,6 @@
 # Esquema do banco — diagramas Mermaid
 
-Gerado a partir de schema.sql. Cole cada bloco em https://mermaid.live ou num Markdown com suporte a Mermaid.
+Alinhado com schema.sql (inclui as correções C1–C5). Cole cada bloco em https://mermaid.live ou num Markdown com suporte a Mermaid.
 
 ## Visão geral
 
@@ -34,6 +34,7 @@ flowchart LR
     direction TB
     training_assignment[training_assignment]
     training_obligation[training_obligation]
+    obligation_status_state[obligation_status_state]
     training_request[training_request]
     training_approval[training_approval]
     certification[certification]
@@ -52,6 +53,7 @@ flowchart LR
     ifcam_sync_run[ifcam_sync_run]
     ifcam_directory_export[ifcam_directory_export]
     ifcam_change_report[ifcam_change_report]
+    ifcam_quarantine[ifcam_quarantine]
   end
   subgraph sistema["Sistema: importação, config, notificações, auditoria"]
     direction TB
@@ -97,6 +99,14 @@ flowchart LR
   ifcam_change_report --> ifcam_sync_run
   ifcam_change_report --> employee_movement
   notification --> employee
+  certification --> training_obligation
+  training_obligation --> obligation_status_state
+  learning_activity --> import_batch
+  audit_log --> import_batch
+  import_diagnostic --> import_batch
+  import_diagnostic --> ifcam_sync_run
+  ifcam_quarantine --> ifcam_sync_run
+  ifcam_quarantine --> employee
 ```
 
 ## Pessoas e perfis
@@ -182,6 +192,8 @@ erDiagram
   business_unit {
     text bu_code PK
     text ifcam_structure UK
+    text prm_fallback_external_id
+    text prm_fallback_email
   }
   bu_alias {
     text source_name PK
@@ -231,7 +243,8 @@ erDiagram
   training_obligation {
     int8 obligation_id PK
     int8 employee_id FK,UK
-    text course_id FK,UK
+    text course_id FK,UK "XOR certification_id"
+    text certification_id FK,UK "XOR course_id"
     date target_date
     obligation_source[] sources
     text pifor_code FK
@@ -282,6 +295,14 @@ erDiagram
     text provenance
     timestamptz created_at
   }
+  obligation_status_state {
+    int8 obligation_id PK,FK
+    compliance_status compliance_status
+    date evaluated_on
+    date status_since
+    compliance_status last_notified_status
+    timestamptz updated_at
+  }
   course {
     text course_id PK
   }
@@ -307,6 +328,8 @@ erDiagram
   certification |o--o{ certification : "replaces_certification_id"
   employee |o--o{ certification : "validated_by"
   certification |o--o{ training_request : "certification_id"
+  certification |o--o{ training_obligation : "certification_id"
+  training_obligation ||--o| obligation_status_state : "obligation_id"
 ```
 
 ## Atividade e acesso
@@ -319,6 +342,8 @@ erDiagram
     provider provider
     text source_record_id
     text row_fingerprint UK
+    int8 import_batch_id FK
+    int4 source_row
     text raw_email
     int8 employee_id FK
     identity_status identity_status
@@ -358,10 +383,14 @@ erDiagram
   training_request {
     text request_id PK
   }
+  import_batch {
+    int8 import_batch_id PK
+  }
   employee |o--o{ learning_activity : "employee_id"
   course |o--o{ learning_activity : "course_id"
   employee ||--o{ platform_access : "employee_id"
   training_request |o--o{ learning_activity : "request_id"
+  import_batch |o--o{ learning_activity : "import_batch_id"
 ```
 
 ## Catálogo e PIFOR
@@ -493,6 +522,15 @@ erDiagram
     text after_value
     text movement_id FK
   }
+  ifcam_quarantine {
+    int8 quarantine_id PK
+    int8 run_id FK
+    text external_id
+    int8 employee_id FK
+    text reason
+    jsonb fields
+    timestamptz created_at
+  }
   employee {
     int8 employee_id PK
   }
@@ -505,6 +543,8 @@ erDiagram
   employee |o--o{ ifcam_directory_export : "employee_id"
   ifcam_sync_run ||--o{ ifcam_change_report : "run_id"
   employee_movement |o--o{ ifcam_change_report : "movement_id"
+  ifcam_sync_run ||--o{ ifcam_quarantine : "run_id"
+  employee |o--o{ ifcam_quarantine : "employee_id"
 ```
 
 ## Sistema: importação, config, notificações, auditoria
@@ -527,6 +567,11 @@ erDiagram
     diagnostic_severity severity
     text code
     text message
+    int8 import_batch_id FK
+    int4 source_row
+    int8 ifcam_sync_run_id FK
+    text external_id
+    int8 employee_id FK
     jsonb raw_record
     bool resolved
     timestamptz created_at
@@ -560,9 +605,14 @@ erDiagram
     text action
     text entity_type
     text entity_id
+    int8 import_batch_id FK
+    int4 source_row
     jsonb before_value
     jsonb after_value
     jsonb details
+  }
+  ifcam_sync_run {
+    int8 run_id PK
   }
   employee {
     int8 employee_id PK
@@ -574,5 +624,7 @@ erDiagram
   employee |o--o{ notification : "created_by"
   employee |o--o{ audit_log : "actor_employee_id"
   import_batch |o--o{ audit_log : "import_batch_id"
+  ifcam_sync_run |o--o{ import_diagnostic : "ifcam_sync_run_id"
+  employee |o--o{ import_diagnostic : "employee_id"
 ```
 

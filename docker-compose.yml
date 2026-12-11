@@ -1,0 +1,29 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: klx_learning_hub
+      POSTGRES_USER: klx
+      POSTGRES_PASSWORD: klx
+    ports:
+      - "5433:5432"
+    volumes:
+      # corre uma vez, no primeiro arranque do volume
+      - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U klx -d klx_learning_hub"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/klx_learning_hub
+      DB_USER: klx
+      DB_PASSWORD: klx
+      # valida os mapeamentos das entidades contra o esquema real
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
