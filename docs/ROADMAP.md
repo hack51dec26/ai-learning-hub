@@ -17,7 +17,9 @@ fixas: o FD descreve um PoC de 24h, por isso a ordem e o corte de escopo importa
 **Fase 1 (concluída):** ver §4 — sessões demo + RBAC no servidor, parâmetros (AT05), auditoria append-only, modelo de erro,
 OpenAPI, Testcontainers (27 testes) e fluxo de baseline.
 
-**Ainda não existe:** regras de negócio (identidade, compliance, importadores, IFCAM…), frontend e IA.
+**Fase 2 (concluída):** identidade, população ativa, hierarquia, movimentos de RH e PIFOR.
+
+**Ainda não existe:** compliance, importadores, IFCAM, notificações, aprovações, frontend ligado e IA.
 
 ## 2. Princípios de arquitetura (valem para todas as fases)
 
@@ -79,7 +81,7 @@ e Swagger UI; `scripts/baseline.sh`; 27 testes de integração (Postgres real co
 **Decisões:** sem cache de parâmetros (tabela minúscula; evita invalidação e inconsistência em testes); `EMPLOYEE` é implícito para
 qualquer colaborador ativo, os restantes roles vêm de `app_user_role`.
 
-### Fase 2 — Pessoas, identidade e hierarquia
+### Fase 2 — Pessoas, identidade e hierarquia ✅ concluída
 **Objetivo:** responder "quem é esta pessoa, está ativa, quem são os subordinados diretos".
 
 - `IdentityResolver`: email (trim, case-insensitive) contra `email_klx`/`email`/`client_email`, aliases e movimentos; ambíguo/ausente → diagnóstico, nunca por nome (FD 3.3).
@@ -90,7 +92,16 @@ qualquer colaborador ativo, os restantes roles vêm de `app_user_role`.
 - API: perfil próprio, lista de subordinados, população por BU (para Training).
 
 **Testes:** matriz de identidade (casa, ambíguo, ausente), ciclos, idempotência dos movimentos, as 9 regras PIFOR.
-**Pronto quando:** reaplicar os movimentos não altera nada e a Adriana Ramos devolve exatamente os 78 subordinados.
+**Pronto quando:** reaplicar os movimentos não altera nada e a Adriana Ramos devolve exatamente os 78 subordinados. ✅
+
+**Entregue:** `IdentityResolver` (email aparado/sem maiúsculas contra Email K Lx/Email/Client Email + aliases de movimentos + PersonReference do histórico;
+várias moradas têm de concordar, senão `AMBIGUOUS`); `ActivePopulationService` (regra do FD 3.3, bucket `Unknown`); `HierarchyService`
+(auto-ligações, ciclos, gestor externo e gestor por resolver, tudo reportado e removido do grafo efetivo); `MovementService` (uma vez por `movement_id`
+com lock pessimista, só se a data efetiva ≤ data de referência, uma transação por movimento, auditado, alias do email antigo na internalização);
+`PiforRuleEngine` (módulo catalog); API `/api/people/**` e `/api/people/movements/**`; 31 testes novos (58 no total) e coleção Postman da Fase 2.
+**Descobertas:** a RoleRegex do PIFOR aplica-se ao **HR Role**, não ao cargo (FD 3.9); só 2 dos 1246 ativos não têm BU primária (os 927 sem BU são sobretudo inativos);
+Adriana Ramos tem 78 subordinados diretos, dos quais 57 ativos; o banco já impede auto-ligações (`CHECK employee_no_self_manager`), o código defende-se mesmo assim.
+**Decisões:** movimentos não são aplicados no arranque (a baseline mantém os 9 por aplicar; Training aplica-os via API); um movimento rejeitado não grava nada e não bloqueia os outros.
 
 ### Fase 3 — Catálogo e importadores (AT10, AT02, AT11)
 **Objetivo:** dados de aprendizagem normalizados e rastreáveis.
@@ -197,5 +208,4 @@ Com 1–2 pessoas, cortar pela ordem: IA avançada e exportações > dashboards 
 
 ## 8. Próximo passo imediato
 
-**Fase 2** (pessoas, identidade e hierarquia), que destrava quase todas as outras: `IdentityResolver`, `ActivePopulationService`,
-`HierarchyService`, `MovementService` (idempotente) e `PiforRuleEngine`.
+**Fase 3** (catálogo e importadores: AT10, AT02, AT11).

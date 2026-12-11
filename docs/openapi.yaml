@@ -53,6 +53,40 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ConfigResponse"
+  /api/people/movements/{movementId}/apply:
+    post:
+      tags:
+      - Movimentos de RH (Fase 2)
+      summary: Aplica um movimento (idempotente)
+      operationId: apply
+      parameters:
+      - name: movementId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Result"
+  /api/people/movements/apply:
+    post:
+      tags:
+      - Movimentos de RH (Fase 2)
+      summary: "Aplica todos os movimentos elegíveis, uma só vez por MovementID (idempotente)"
+      operationId: applyAll
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Result"
   /api/config/{key}/reset:
     post:
       tags:
@@ -88,6 +122,121 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/DemoSessionResponse"
+  /api/people/{employeeId}:
+    get:
+      tags:
+      - Pessoas e hierarquia (Fase 2)
+      summary: "Perfil de colaborador com PIFOR aplicável. TRAINING: qualquer; MANAGER:\
+        \ subordinados diretos; EMPLOYEE e FINANCE: só o próprio"
+      operationId: profile
+      parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Profile"
+  /api/people/population:
+    get:
+      tags:
+      - Pessoas e hierarquia (Fase 2)
+      summary: "População ativa na data de referência, por BU (TRAINING). BU em falta\
+        \ aparece como 'Unknown'"
+      operationId: population
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Population"
+  /api/people/movements:
+    get:
+      tags:
+      - Movimentos de RH (Fase 2)
+      summary: "Movimentos e o seu estado: APPLIED, PENDING ou NOT_YET_EFFECTIVE (posterior\
+        \ à data de referência)"
+      operationId: list
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MovementView"
+  /api/people/me/direct-reports:
+    get:
+      tags:
+      - Pessoas e hierarquia (Fase 2)
+      summary: Subordinados diretos da sessão (MANAGER). Por omissão só os ativos
+        na data de referência
+      operationId: directReports
+      parameters:
+      - name: includeInactive
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TeamMember"
+  /api/people/identity:
+    get:
+      tags:
+      - Pessoas e hierarquia (Fase 2)
+      summary: "Resolve um email para uma pessoa (TRAINING): FOUND, AMBIGUOUS ou NOT_FOUND"
+      operationId: identity
+      parameters:
+      - name: email
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/IdentityResponse"
+  /api/people/hierarchy/issues:
+    get:
+      tags:
+      - Pessoas e hierarquia (Fase 2)
+      summary: "Anomalias da hierarquia (TRAINING): auto-ligações, ciclos, gestores\
+        \ externos ou por resolver"
+      operationId: issues
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 200
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/HierarchyIssuesResponse"
   /api/me:
     get:
       tags:
@@ -106,7 +255,7 @@ paths:
       tags:
       - Parâmetros (AT05)
       summary: Lista todos os parâmetros com valor atual e por defeito
-      operationId: list
+      operationId: list_1
       responses:
         "200":
           description: OK
@@ -188,6 +337,25 @@ components:
         updatedAt:
           type: string
           format: date-time
+    Result:
+      type: object
+      properties:
+        movementId:
+          type: string
+        scenario:
+          type: string
+        status:
+          type: string
+          enum:
+          - APPLIED
+          - ALREADY_APPLIED
+          - NOT_YET_EFFECTIVE
+          - REJECTED
+        detail:
+          type: string
+        employeeId:
+          type: integer
+          format: int64
     DemoSessionResponse:
       type: object
       properties:
@@ -202,6 +370,171 @@ components:
           - MANAGER
           - TRAINING
           - FINANCE
+    PiforView:
+      type: object
+      properties:
+        matched:
+          type: boolean
+        rulePriority:
+          type: integer
+          format: int32
+        targetGroup:
+          type: string
+        codes:
+          type: array
+          items:
+            type: string
+    Profile:
+      type: object
+      properties:
+        employeeId:
+          type: integer
+          format: int64
+        email:
+          type: string
+        fullName:
+          type: string
+        employeeType:
+          type: string
+          enum:
+          - INTERNAL
+          - EXTERNAL
+        businessUnit:
+          type: string
+        team:
+          type: string
+        jobTitle:
+          type: string
+        hrRole:
+          type: string
+        managerEmail:
+          type: string
+        entryDate:
+          type: string
+          format: date
+        leaveDate:
+          type: string
+          format: date
+        activeOnReferenceDate:
+          type: boolean
+        ifcamExternalId:
+          type: string
+        pifor:
+          $ref: "#/components/schemas/PiforView"
+    BuCount:
+      type: object
+      properties:
+        businessUnit:
+          type: string
+        total:
+          type: integer
+          format: int64
+        internal:
+          type: integer
+          format: int64
+        external:
+          type: integer
+          format: int64
+    Population:
+      type: object
+      properties:
+        referenceDate:
+          type: string
+          format: date
+        total:
+          type: integer
+          format: int64
+        internal:
+          type: integer
+          format: int64
+        external:
+          type: integer
+          format: int64
+        byBusinessUnit:
+          type: array
+          items:
+            $ref: "#/components/schemas/BuCount"
+    MovementView:
+      type: object
+      properties:
+        movementId:
+          type: string
+        scenario:
+          type: string
+        effectiveDate:
+          type: string
+          format: date
+        state:
+          type: string
+        appliedAt:
+          type: string
+          format: date-time
+        employeeId:
+          type: integer
+          format: int64
+    TeamMember:
+      type: object
+      properties:
+        employeeId:
+          type: integer
+          format: int64
+        email:
+          type: string
+        fullName:
+          type: string
+        businessUnit:
+          type: string
+        jobTitle:
+          type: string
+        activeOnReferenceDate:
+          type: boolean
+    IdentityResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        employeeId:
+          type: integer
+          format: int64
+        candidates:
+          type: array
+          items:
+            type: integer
+            format: int64
+          uniqueItems: true
+    HierarchyIssuesResponse:
+      type: object
+      properties:
+        countByType:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        shown:
+          type: integer
+          format: int32
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Issue"
+    Issue:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - SELF_LINK
+          - CYCLE
+          - EXTERNAL_MANAGER
+          - MANAGER_UNRESOLVED
+        employeeId:
+          type: integer
+          format: int64
+        managerId:
+          type: integer
+          format: int64
+        detail:
+          type: string
     MeResponse:
       type: object
       properties:

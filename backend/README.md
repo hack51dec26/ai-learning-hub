@@ -1,6 +1,6 @@
 # KLX Learning Hub — backend
 
-Monólito modular em Spring Boot 4.2 / Java 25 / Lombok. Fase 1 concluída (fundação: sessões, parâmetros, auditoria, testes). O esquema vem das migrações Flyway; o Hibernate só o confere (`ddl-auto: validate`).
+Monólito modular em Spring Boot 4.2 / Java 25 / Lombok. Fases 1 e 2 concluídas (fundação; pessoas, identidade, hierarquia e movimentos). O esquema vem das migrações Flyway; o Hibernate só o confere (`ddl-auto: validate`).
 
 ## Módulos (`com.klx.learninghub.<modulo>.domain`)
 
@@ -88,11 +88,24 @@ X-Session-Role:  TRAINING          # exatamente UM role; "TRAINING,FINANCE" -> 4
 | `GET/PUT /api/config[/{key}]`, `POST /api/config/{key}/reset` | TRAINING | parâmetros (AT05) |
 | `GET /api/audit` | TRAINING | trilho de auditoria com filtros e paginação |
 
+Fase 2:
+
+| Endpoint | Role | Função |
+|---|---|---|
+| `GET /api/people/me/direct-reports[?includeInactive]` | MANAGER | subordinados diretos (57 ativos / 78 no total para a Adriana Ramos) |
+| `GET /api/people/{id}` | TRAINING: todos; MANAGER: subordinados; EMPLOYEE/FINANCE: o próprio | perfil + PIFOR aplicável |
+| `GET /api/people/population` | TRAINING | ativos na data de referência por BU (`Unknown` explícito) |
+| `GET /api/people/identity?email=` | TRAINING | `FOUND` / `AMBIGUOUS` / `NOT_FOUND` |
+| `GET /api/people/hierarchy/issues` | TRAINING | auto-ligações, ciclos, gestores externos ou por resolver |
+| `GET /api/people/movements`, `POST /api/people/movements/apply`, `POST .../{id}/apply` | TRAINING | movimentos de RH, idempotentes |
+
+Os movimentos **não** são aplicados no arranque: a baseline tem os 9 por aplicar. Depois de os aplicar, `scripts/baseline.sh restore` repõe o estado inicial.
+
 Contrato: `docs/openapi.yaml` (também em `/v3/api-docs` e `/swagger-ui.html`).
 
 ## Testes
 
-27 testes de integração com **Postgres real** (Testcontainers) e as migrações Flyway verdadeiras (`*IT`). Precisam de Docker:
+58 testes de integração com **Postgres real** (Testcontainers) e as migrações Flyway verdadeiras (`*IT`). Precisam de Docker:
 
 ```bash
 cd backend && mvn test

@@ -1,0 +1,1147 @@
+{
+  "info": {
+    "_postman_id": "66978fcf-da16-5726-986e-b2ce02e9e774",
+    "name": "KLX Learning Hub – Fase 2",
+    "description": "Pessoas, identidade, hierarquia e movimentos de RH.\n\nA pasta 1 é só leitura. A pasta 2 ALTERA dados (aplica os 9 movimentos): depois restaure com `scripts/baseline.sh restore`. Use o ambiente \"KLX Learning Hub – local\".",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Pessoas, identidade e hierarquia (só leitura)",
+      "item": [
+        {
+          "name": "População ativa (TRAINING)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('1246 ativos em 10/12/2026', () => { pm.expect(d.referenceDate).to.eql('2026-12-10'); pm.expect(d.total).to.eql(1246); });",
+                  "pm.test('internos + externos = total', () => pm.expect(d.internal + d.external).to.eql(d.total));",
+                  "pm.test('BU em falta aparece como Unknown (2)', () => pm.expect(d.byBusinessUnit.find(b => b.businessUnit === 'Unknown').total).to.eql(2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/people/population",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "people",
+                "population"
+              ]
+            },
+            "description": "Baseline. Se já aplicou os movimentos, restaure: scripts/baseline.sh restore"
+          }
+        },
+        {
+          "name": "População: Manager não acede → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/people/population",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "people",
+                "population"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Subordinados da Adriana Ramos (ativos)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('57 ativos', () => pm.expect(d).to.have.lengthOf(57));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/people/me/direct-reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "people",
+                "me",
+                "direct-reports"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Subordinados da Adriana Ramos (todos)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('78 subordinados diretos', () => pm.expect(d).to.have.lengthOf(78));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/people/me/direct-reports?includeInactive=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "people",
+                "me",
+                "direct-reports"
+              ],
+              "query": [
+                {
+                  "key": "includeInactive",
+                  "value": "true"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Employee não tem subordinados → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/people/me/direct-reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "people",
+                "me",
+                "direct-reports"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Perfil de um subordinado (Manager) com PIFOR",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('é a Adriana Esteves', () => pm.expect(d.email).to.eql(pm.environment.get('employeeEmail')));",
+                  "pm.test('PIFOR aplicável (regra 80, externa sem CACIB)', () => { pm.expect(d.pifor.matched).to.eql(true); pm.expect(d.pifor.rulePriority).to.eql(80); pm.expect(d.pifor.codes).to.be.an('array').that.is.not.empty; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/people/279",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "people",
+                "279"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Manager abre quem NÃO é subordinado → 403 (AT07)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                  "pm.test('code FORBIDDEN', () => pm.expect(pm.response.json().code).to.eql('FORBIDDEN'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/people/30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "people",
+                "30"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Employee vê o próprio perfil",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/people/279",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "people",
+                "279"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Employee não vê outro → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/people/30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "people",
+                "30"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Finance não vê perfis alheios → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "FINANCE"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/people/279",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "people",
+                "279"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Training vê qualquer perfil",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/people/279",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "people",
+                "279"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Identidade: email com maiúsculas → FOUND",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('FOUND 1875', () => { pm.expect(d.status).to.eql('FOUND'); pm.expect(d.employeeId).to.eql(1875); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/people/identity?email=ADRIANA.RAMOS.01875@example.invalid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "people",
+                "identity"
+              ],
+              "query": [
+                {
+                  "key": "email",
+                  "value": "ADRIANA.RAMOS.01875@example.invalid"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Identidade: desconhecido → NOT_FOUND",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('NOT_FOUND', () => pm.expect(pm.response.json().status).to.eql('NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/people/identity?email=nao@existe.invalid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "people",
+                "identity"
+              ],
+              "query": [
+                {
+                  "key": "email",
+                  "value": "nao@existe.invalid"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Identidade: nome nunca identifica",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('NOT_FOUND', () => pm.expect(pm.response.json().status).to.eql('NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/people/identity?email=Adriana Ramos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "people",
+                "identity"
+              ],
+              "query": [
+                {
+                  "key": "email",
+                  "value": "Adriana Ramos"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Anomalias da hierarquia",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('181 gestores por resolver; sem ciclos nem auto-ligações', () => { pm.expect(d.countByType.MANAGER_UNRESOLVED).to.eql(181); pm.expect(d.countByType).to.not.have.property('CYCLE'); pm.expect(d.countByType).to.not.have.property('SELF_LINK'); });",
+                  "pm.test('limit respeitado', () => pm.expect(d.items).to.have.lengthOf(3));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/people/hierarchy/issues?limit=3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "people",
+                "hierarchy",
+                "issues"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "3"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Movimentos de RH (altera dados)",
+      "item": [
+        {
+          "name": "Employee não vê movimentos → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/people/movements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "people",
+                "movements"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Listar movimentos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('9 movimentos', () => pm.expect(d).to.have.lengthOf(9));",
+                  "pm.test('ordem M000..M008', () => pm.expect(d[0].movementId).to.eql('M000'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/people/movements",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "people",
+                "movements"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Manager não aplica → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/people/movements/apply",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "people",
+                "movements",
+                "apply"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Aplicar todos (1.ª vez)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('os 9 aplicados (ou já aplicados se repetir)', () => { pm.expect(d).to.have.lengthOf(9); d.forEach(r => pm.expect(['APPLIED','ALREADY_APPLIED']).to.include(r.status)); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/people/movements/apply",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "people",
+                "movements",
+                "apply"
+              ]
+            },
+            "description": "Altera dados de RH. No fim, para voltar ao estado inicial: scripts/baseline.sh restore"
+          }
+        },
+        {
+          "name": "Aplicar de novo → nada muda (idempotente)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('9 ALREADY_APPLIED', () => d.forEach(r => pm.expect(r.status).to.eql('ALREADY_APPLIED')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/people/movements/apply",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "people",
+                "movements",
+                "apply"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Internalização: o email novo resolve para a mesma pessoa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('FOUND 45', () => { const d = pm.response.json(); pm.expect(d.status).to.eql('FOUND'); pm.expect(d.employeeId).to.eql(45); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/people/identity?email=catarina.almeida.00045.int@example.invalid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "people",
+                "identity"
+              ],
+              "query": [
+                {
+                  "key": "email",
+                  "value": "catarina.almeida.00045.int@example.invalid"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Internalização: o email antigo (alias) resolve para a mesma pessoa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('FOUND 45', () => { const d = pm.response.json(); pm.expect(d.status).to.eql('FOUND'); pm.expect(d.employeeId).to.eql(45); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/people/identity?email=catarina.almeida.00045@example.invalid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "people",
+                "identity"
+              ],
+              "query": [
+                {
+                  "key": "email",
+                  "value": "catarina.almeida.00045@example.invalid"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "PIFOR recalculado após internalização (80 → 60)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('regra 60 (interno)', () => { const d = pm.response.json(); pm.expect(d.employeeType).to.eql('INTERNAL'); pm.expect(d.pifor.rulePriority).to.eql(60); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/people/45",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "people",
+                "45"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Saída: Tiago deixa de estar ativo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('inativo; saída 2026-12-02', () => { const d = pm.response.json(); pm.expect(d.activeOnReferenceDate).to.eql(false); pm.expect(d.leaveDate).to.eql('2026-12-02'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/people/2",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "people",
+                "2"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Novo ingresso: Aurora Vale existe e está ativa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('FOUND', () => pm.expect(pm.response.json().status).to.eql('FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/people/identity?email=aurora.vale.99999@example.invalid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "people",
+                "identity"
+              ],
+              "query": [
+                {
+                  "key": "email",
+                  "value": "aurora.vale.99999@example.invalid"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Auditoria dos movimentos aplicados",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('9 eventos com ator TRAINING', () => { pm.expect(d.totalElements).to.be.at.least(9); pm.expect(d.items[0].actorRole).to.eql('TRAINING'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/audit?action=MOVEMENT_APPLIED&size=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "audit"
+              ],
+              "query": [
+                {
+                  "key": "action",
+                  "value": "MOVEMENT_APPLIED"
+                },
+                {
+                  "key": "size",
+                  "value": "50"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Movimento inexistente → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/people/movements/NAO_EXISTE/apply",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "people",
+                "movements",
+                "NAO_EXISTE",
+                "apply"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

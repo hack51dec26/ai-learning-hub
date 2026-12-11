@@ -1,8 +1,9 @@
-# Postman — testes da Fase 1
+# Postman — testes das Fases 1 e 2
 
 | Ficheiro | Conteúdo |
 |---|---|
 | `KLX-Learning-Hub-Fase1.postman_collection.json` | 34 pedidos com testes (65 asserções): sessão/RBAC, parâmetros, auditoria |
+| `KLX-Learning-Hub-Fase2.postman_collection.json` | 27 pedidos (50 asserções): pessoas, identidade, hierarquia, movimentos. A pasta 2 altera dados: depois `scripts/baseline.sh restore` |
 | `KLX-Learning-Hub-local.postman_environment.json` | `baseUrl` e os e-mails das sessões demo |
 
 ## Importar no Postman
