@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KLX Learning Hub protótipo v1</title>
+<meta name="claude:search" content="Protótipo clicável v1 de uma plataforma interna de gestão de formação corporativa. Troca-se entre quatro papéis (colaborador, gestor, equipa de formação, financeiro) e navega-se por dashboards com semáforo de compliance, aprovações, importação de ficheiros, relatório de mudanças, KPIs e um assistente de IA lateral. Parece um produto SaaS de RH/LMS com barra lateral verde escura.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f6f3,#0f1714);--card:light-dark(#fff,#16211d);--ink:light-dark(#14211c,#e8efe9);--mute:light-dark(#53625b,#9fb0a7);--line:light-dark(#dfe5e0,#26342e);
+--side:#00463c;--sideink:#e6f5c8;--lime:light-dark(#e6f5c8,#2b3a1c);--coral:#ff6f59;--brand:light-dark(#00463c,#7fd1b9);
+--g:light-dark(#17663f,#7fdca6);--gb:light-dark(#dcf3e4,#173826);--a:light-dark(#8a5300,#ffc56b);--ab:light-dark(#fff0d1,#3b2b0e);--r:light-dark(#a3221a,#ff9b8c);--rb:light-dark(#fde1dc,#43201b);--n:light-dark(#56615c,#a5b1ab);--nb:light-dark(#eceeed,#26302c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.1;margin:0}
+h1{font-size:30px}h2{font-size:19px}h3{font-size:15px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.app{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}
+aside{background:var(--side);color:#fff;padding:18px 14px;display:flex;flex-direction:column;gap:14px;position:sticky;top:0;height:100vh;overflow:auto}
+.logo{font:700 20px "Inter Tight";color:#fff;display:flex;gap:10px;align-items:center;padding:4px 8px}
+.logo span{background:var(--sideink);color:var(--side);border-radius:8px;padding:2px 7px;font-size:15px}
+.who{background:rgba(255,255,255,.08);border-radius:12px;padding:10px 12px;font-size:13px}
+.who b{display:block;font-size:14px}
+.who label{display:block;margin-top:8px;color:var(--sideink);font-size:12px}
+.who select{width:100%;margin-top:4px;background:#fff;color:#14211c;border:0;border-radius:8px;padding:9px;font-size:15px}
+nav{display:flex;flex-direction:column;gap:2px}
+nav a{color:#d7e8de;text-decoration:none;padding:10px 12px;border-radius:9px;display:flex;justify-content:space-between;align-items:center;min-height:42px}
+nav a:hover{background:rgba(255,255,255,.08);color:#fff}
+nav a.on{background:var(--sideink);color:var(--side);font-weight:600}
+.cnt{background:var(--coral);color:#fff;border-radius:10px;font-size:12px;padding:0 7px;font-weight:600}
+.aibtn{margin-top:auto;background:#fff;color:var(--side);border:0;border-radius:10px;padding:12px;font-weight:600;display:flex;gap:8px;align-items:center;justify-content:center;min-height:44px}
+main{padding:24px clamp(16px,3vw,36px) 48px;max-width:1240px;width:100%}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.top p{margin:6px 0 0;color:var(--mute)}
+.note{font-size:12px;color:var(--mute)}
+.grid{display:grid;gap:16px}
+.g4{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.g21{grid-template-columns:minmax(0,2fr) minmax(280px,1fr)}
+@media(max-width:980px){.g21{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card>h2{margin-bottom:12px}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.kpi{display:flex;flex-direction:column;gap:4px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+button.kpi:hover{border-color:var(--brand)}
+.kpi .v{font:700 32px/1 "Inter Tight"}
+.kpi .l{color:var(--mute);font-size:13px}
+.kpi .d{font-size:13px}
+.hero{background:var(--side);color:#fff;border:0}
+.hero .l,.hero .d{color:var(--sideink)}
+.b{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 10px 2px 8px;font-size:13px;font-weight:600;white-space:nowrap}
+.b::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
+.b.g{color:var(--g);background:var(--gb)}.b.a{color:var(--a);background:var(--ab)}.b.r{color:var(--r);background:var(--rb)}.b.n{color:var(--n);background:var(--nb)}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:0 7px;font-size:12px;color:var(--mute)}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 14px;min-height:42px;font-weight:600}
+.btn:hover{border-color:var(--brand)}
+.btn.p{background:var(--brand);border-color:var(--brand);color:light-dark(#fff,#0f1714)}
+.btn.s{min-height:34px;padding:5px 11px;font-size:13px}
+.btn.danger{color:var(--r)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:12px;color:var(--mute);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr.click{cursor:pointer}tr.click:hover td,tr.sel td{background:light-dark(#f1f7f2,#1b2a24)}
+.scroll{overflow-x:auto}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;min-height:36px;font-size:13px}
+.chip.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.bar{height:10px;border-radius:5px;background:var(--nb);overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.list{display:flex;flex-direction:column}
+.item{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.item:last-child{border:0}
+.item .t{font-weight:600}
+.item .s{font-size:13px;color:var(--mute)}
+.provider{width:38px;height:38px;border-radius:9px;display:grid;place-items:center;font:700 12px "Inter Tight";flex:none;color:#fff}
+.p-IFCAM{background:#0b6e4f}.p-LinkedIn{background:#0a66c2}.p-Pluralsight{background:#c2185b}
+.cat{display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px}
+@media(max-width:800px){.cat{grid-template-columns:minmax(0,1fr)}}
+.ccard{display:flex;flex-direction:column;gap:8px}
+.ccard .t{font-weight:600;line-height:1.3}
+fieldset{border:0;padding:0;margin:0 0 14px}
+legend{font-weight:600;font-size:13px;margin-bottom:6px}
+.chk{display:flex;gap:8px;align-items:center;padding:4px 0;font-size:14px}
+.chk input{width:18px;height:18px}
+input[type=text],input[type=number],input[type=date],select,textarea{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:9px 11px;font-size:16px;width:100%}
+.f{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.f label{font-size:13px;font-weight:600}
+.f2{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:22px;text-align:center;color:var(--mute)}
+.panel{position:fixed;top:0;right:0;height:100vh;width:min(440px,100vw);background:var(--card);border-left:1px solid var(--line);box-shadow:-12px 0 40px rgba(0,0,0,.12);z-index:20;display:flex;flex-direction:column;transform:translateX(105%);transition:transform .2s}
+.panel.open{transform:none}
+.panel header{display:flex;justify-content:space-between;align-items:center;padding:16px 18px;border-bottom:1px solid var(--line)}
+.panel .body{padding:18px;overflow:auto;flex:1}
+.panel footer{padding:14px 18px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.x{border:0;background:transparent;width:40px;height:40px;border-radius:8px;font-size:22px;line-height:1}
+.x:hover{background:var(--nb)}
+.tl{list-style:none;margin:10px 0;padding:0}
+.tl li{position:relative;padding:0 0 14px 26px}
+.tl li::before{content:"";position:absolute;left:5px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--nb);border:2px solid var(--n)}
+.tl li.done::before{background:var(--g);border-color:var(--g)}
+.tl li.now::before{background:var(--ab);border-color:var(--a)}
+.tl li::after{content:"";position:absolute;left:11px;top:20px;bottom:0;width:2px;background:var(--line)}
+.tl li:last-child::after{display:none}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px;margin:12px 0}
+.kv dt{color:var(--mute)}.kv dd{margin:0;font-weight:500}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;place-items:center;z-index:30;padding:16px}
+.modal.open{display:grid}
+.modal .box{background:var(--card);border-radius:16px;width:min(560px,100%);max-height:90vh;overflow:auto;padding:22px}
+.steps{display:flex;gap:6px;margin:6px 0 18px}
+.steps div{flex:1;font-size:12px;color:var(--mute)}
+.steps div::before{content:"";display:block;height:5px;border-radius:3px;background:var(--line);margin-bottom:6px}
+.steps .on{color:var(--ink);font-weight:600}.steps .on::before{background:var(--brand)}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--card);padding:12px 18px;border-radius:12px;z-index:40;display:none;max-width:90vw}
+.toast.show{display:block}
+.chat{display:flex;flex-direction:column;gap:10px}
+.msg{padding:10px 13px;border-radius:12px;max-width:92%;font-size:14px}
+.msg.u{align-self:flex-end;background:var(--brand);color:light-dark(#fff,#0f1714)}
+.msg.bot{background:var(--nb)}
+.sugg{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.sugg button{text-align:left;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px;font-size:14px}
+.sugg button:hover{border-color:var(--brand)}
+.ask{display:flex;gap:8px}
+.cnt3{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:12px 0}
+.cnt3 div{border:1px solid var(--line);border-radius:12px;padding:12px}
+.cnt3 b{display:block;font:700 26px "Inter Tight"}
+.cnt3 span{font-size:12px;color:var(--mute)}
+.crumb{font-size:13px;color:var(--mute);margin-bottom:8px}
+.crumb button{border:0;background:none;color:var(--brand);text-decoration:underline;padding:0;font-size:13px}
+.setting{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.setting:last-child{border:0}
+.setting .s{font-size:13px;color:var(--mute)}
+.setting input[type=number]{width:110px}
+.sw{width:46px;height:26px;border-radius:13px;border:0;background:var(--nb);position:relative}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.sw[aria-pressed=true]{background:var(--brand)}.sw[aria-pressed=true]::after{left:23px}
+.hbar{display:grid;grid-template-columns:150px minmax(0,1fr) 54px;gap:10px;align-items:center;padding:7px 0;font-size:14px}
+.hbar button{border:0;background:none;text-align:left;padding:0;color:var(--brand);text-decoration:underline;font-size:14px}
+.menu{display:none}
+@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr)}aside{position:static;height:auto}nav{flex-direction:row;overflow-x:auto}nav a{flex:none}.aibtn{margin-top:0}}
+@media(prefers-reduced-motion:reduce){.panel{transition:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="app">
+<aside>
+  <div class="logo"><span>KLX</span> Learning Hub</div>
+  <div class="who">
+    <b id="whoName">Adriana Esteves</b><span id="whoRole">Consultora · LCL · FBI - BUS</span>
+    <label for="role">Ver como (demo)</label>
+    <select id="role">
+      <option value="emp">Colaborador</option>
+      <option value="mgr">Gestor</option>
+      <option value="trn">Formação / Admin</option>
+      <option value="fin">Financeiro</option>
+    </select>
+  </div>
+  <nav id="nav" aria-label="Navegação principal"></nav>
+  <button class="aibtn" id="aiOpen" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>Perguntar ao assistente</button>
+</aside>
+<main id="main"></main>
+</div>
+
+<section class="panel" id="side" aria-label="Detalhe">
+  <header><h2 id="sideT">Detalhe</h2><button class="x" type="button" data-close="side" aria-label="Fechar">×</button></header>
+  <div class="body" id="sideB"></div>
+  <footer id="sideF"></footer>
+</section>
+
+<section class="panel" id="ai" aria-label="Assistente de IA">
+  <header><h2>Assistente KLX</h2><button class="x" type="button" data-close="ai" aria-label="Fechar">×</button></header>
+  <div class="body"><div class="chat" id="chat"></div><div class="sugg" id="sugg"></div></div>
+  <footer><form class="ask" id="askF" style="width:100%"><label for="askI" class="note" hidden>Pergunta</label><input id="askI" type="text" placeholder="Pergunte sobre formações, prazos, regras…"><button class="btn p" type="submit">Enviar</button></form><p class="note" style="margin:0;width:100%">O assistente pode errar. Respostas de exemplo neste protótipo.</p></footer>
+</section>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true"><div class="box" id="modalB"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const REF='10/12/2026';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const B={g:'Em dia',a:'Em risco',r:'Em atraso',n:'N/A',c:'Concluído'};
+const badge=(k,t)=>`<span class="b ${k==='c'?'g':k}">${esc(t||B[k])}</span>`;
+const prov=p=>`<div class="provider p-${p}" aria-hidden="true">${p==='LinkedIn'?'in':p==='Pluralsight'?'PS':'IF'}</div>`;
+
+const USERS={
+ emp:{n:'Adriana Esteves',r:'Consultora · LCL · FBI - BUS'},
+ mgr:{n:'Adriana Ramos',r:'Gestora · LCL · 57 colaboradores'},
+ trn:{n:'Pedro Almeida Luar',r:'Equipa de Formação'},
+ fin:{n:'Pedro Almeida Luar',r:'Financeiro'}
+};
+const NAV={
+ emp:[['e-home','O meu painel'],['e-cat','Catálogo'],['e-req','Os meus pedidos'],['e-cert','Certificações']],
+ mgr:[['m-team','Risco da equipa'],['m-assign','Atribuir formação'],['m-appr','Aprovações',3]],
+ trn:[['t-comp','Compliance por BU'],['t-exec','Dashboard executivo'],['t-imp','Importações'],['t-ifcam','Diretório IFCAM'],['t-appr','Aprovações',4],['t-cert','Validar certificações',12],['e-cat','Catálogo'],['t-set','Regras'],['t-audit','Auditoria']],
+ fin:[['f-appr','Pedidos pagos',2]]
+};
+
+// ---- data (nomes e cursos do dataset sintético KLX) ----
+const MY=[
+ {id:'A1',t:'Media update: From text-to-image to 3D and beyond',p:'LinkedIn',h:1,due:'01/12/2026',type:'Obrigatório',s:'r',prog:40},
+ {id:'A2',t:'Project Management Foundations: Budgets',p:'LinkedIn',h:1.5,due:'15/12/2026',type:'Obrigatório',s:'a',prog:20},
+ {id:'A3',t:'SQL Essential Training',p:'LinkedIn',h:3,due:'01/02/2027',type:'Obrigatório',s:'g',prog:0},
+ {id:'A4',t:'Data classification Microsoft 365',p:'IFCAM',h:0.4,due:'20/11/2026',type:'PIFOR',s:'c',prog:100},
+ {id:'A5',t:'Règlement général de protection des données (RGPD)',p:'IFCAM',h:0.6,due:'28/11/2026',type:'PIFOR',s:'c',prog:100}
+];
+let RECS=[
+ {id:'R1',t:'Microsoft Copilot Essentials by Microsoft Press',p:'LinkedIn',h:1.2,by:'Adriana Ramos'},
+ {id:'R2',t:'Generative AI Foundations - Getting Started',p:'Pluralsight',h:0.4,by:'Equipa de Formação'}
+];
+const CAT=[
+ ['Data classification Microsoft 365','IFCAM','Compliance',0.4,0],
+ ['Règlement général de protection des données (RGPD)','IFCAM','Compliance',0.6,0],
+ ['Fondamentaux de la Cybersécurité','IFCAM','Compliance',1,150],
+ ['Éléments clés du standard PCI-DSS','IFCAM','Compliance',1.5,150],
+ ['Sanctions internationales : formation générale','IFCAM','Compliance',0.8,0],
+ ['Essentiels de la taxonomie européenne','IFCAM','Compliance',0.4,0],
+ ['SQL Essential Training','LinkedIn','Strategic',3,0],
+ ['Learning Docker','LinkedIn','Strategic',2.5,0],
+ ['Scrum: The Basics','LinkedIn','Strategic',1,0],
+ ['Microsoft Azure AI Cloud Developer Associate (AI-102)','LinkedIn','Strategic',24,150],
+ ['Python for Data Science and Machine Learning Essentials','LinkedIn','Strategic',4,150],
+ ['Introduction to IT Architecture','LinkedIn','Strategic',1.5,150],
+ ['Generative AI Foundations - Getting Started','Pluralsight','Strategic',0.4,0],
+ ['Working with Custom Visuals and Themes in Power BI','Pluralsight','Strategic',0.4,0],
+ ['Docker Deep Dive','Pluralsight','Strategic',3.8,0],
+ ['Debug and Troubleshoot Code with GitHub Copilot','Pluralsight','Strategic',0.9,0]
+].map((c,i)=>({i,t:c[0],p:c[1],c:c[2],h:c[3],cost:c[4]}));
+let MYREQ=[{t:'Media update: From text-to-image to 3D and beyond',p:'LinkedIn',cost:0,date:'20/11/2026',step:1}];
+let MYCERT=[{n:'Synthetic Professional Certificate',iss:'Example Institute',exp:'31/12/2027',st:'Validada'}];
+
+const TEAM=[
+ ['Adriana Esteves','FBI - BUS','2/5','01/12/2026','r'],['Tiago Almeida','CRE - PGC','3/4','05/12/2026','r'],['Goncalo Gomes','FBI - BUS','1/3','08/12/2026','r'],
+ ['Raquel Esteves','FRR - OER','2/3','14/12/2026','a'],['Salvador Faria','CRE - PGC','4/5','18/12/2026','a'],['Eva Oliveira','FBI - BUS','3/4','20/12/2026','a'],['Catarina Neves','CRE - TRA','2/4','22/12/2026','a'],
+ ['Mariana Almeida','PCC-ARC','4/4','—','g'],['Antonio Almeida','AFP-ASR','3/3','—','g'],['Manuel Henriques','FRR - ACO','2/3','15/02/2027','g'],['Vasco Henriques','PCC-ARC','3/3','—','g'],['Leonor Iglesias','AFP-ASR','2/2','—','g'],['Rodrigo Iglesias','FRR - GDP','1/2','01/03/2027','g'],['Ana Sousa','FBI - BUS','3/3','—','g'],['Ricardo Teixeira','DWP - KLOS','0/0','—','n']
+].map(r=>({n:r[0],team:r[1],done:r[2],due:r[3],s:r[4],rem:false}));
+let tf='all';
+
+let APPR=[
+ {id:'R055',who:'Adriana Esteves',team:'FBI - BUS',c:'Media update: From text-to-image to 3D and beyond',p:'LinkedIn',cost:0,date:'20/11/2026',just:'Necessário para o projeto de conteúdos do cliente.',step:1},
+ {id:'R058',who:'Eva Oliveira',team:'FBI - BUS',c:'Python for Data Science and Machine Learning Essentials',p:'LinkedIn',cost:150,date:'21/11/2026',just:'Evolução para perfil de dados.',step:1},
+ {id:'R068',who:'Salvador Faria',team:'CRE - PGC',c:'Microsoft Azure AI Cloud Developer Associate (AI-102)',p:'LinkedIn',cost:150,date:'22/11/2026',just:'Preparação para certificação Azure AI.',step:1},
+ {id:'R008',who:'Leonor Barros',team:'CACIB',c:'Fondamentaux de la Cybersécurité',p:'IFCAM',cost:150,date:'18/11/2026',just:'Obrigação do cliente.',step:2},
+ {id:'R018',who:'Helena Barros',team:'CACEIS',c:'Éléments clés du standard PCI-DSS',p:'IFCAM',cost:150,date:'19/11/2026',just:'Projeto de pagamentos.',step:2},
+ {id:'R030',who:'Ricardo Cardoso',team:'CALF',c:'Les Risques Environnementaux - Niveau 1',p:'IFCAM',cost:150,date:'19/11/2026',just:'Plano de desenvolvimento anual.',step:2},
+ {id:'R040',who:'Isabel Dias',team:'CAPS',c:"Acculturation du réseau à l'IA et l'IA GEN",p:'IFCAM',cost:150,date:'20/11/2026',just:'Iniciativa IA da BU.',step:2},
+ {id:'R070',who:'Joao Gomes',team:'AZQORE',c:'Introduction to IT Architecture',p:'LinkedIn',cost:150,date:'17/11/2026',just:'Mudança para arquitetura.',step:3},
+ {id:'R078',who:'Camila Gomes',team:'CAA',c:'What Is Generative AI?',p:'LinkedIn',cost:150,date:'18/11/2026',just:'Formação de base em IA.',step:3}
+];
+const STEPN=['','Gestor','Formação','Financeiro'];
+
+const BU=[['AZQORE',375,80,8,12],['CACIB',180,84,7,9],['CAPS',123,72,12,16],['CALF',107,80,8,12],['LCL',78,65,15,20],['CAA',78,82,8,10],['CACEIS',75,76,10,14],['Corporate Services',67,88,6,6],['CAGIP',47,74,11,15]]
+ .map(b=>({n:b[0],hc:b[1],g:b[2],a:b[3],r:b[4]}));
+const LCLT=[['FBI - BUS',15,60,20,20],['DWP - KLOS',10,80,10,10],['AFP-ASR',4,75,25,0],['VIC - DINGO',4,100,0,0],['DWP - CMO',4,50,25,25],['CRE - PGC',6,67,0,33],['FRR - ACO',5,80,20,0]];
+let drill={bu:null,team:null};
+
+const FILES=[
+ {f:'KLx360_Employee_ 18 Nov 2026 15_15.xlsx',k:'Diretório RH (KLx360)',rows:2681,ok:2650,w:23,e:8,when:'18/11/2026'},
+ {f:'20261118_Extract_IFCAM.csv',k:'Extração IFCAM',rows:3870,ok:3858,w:9,e:3,when:'18/11/2026'},
+ {f:'LinkedIn_LearnerDetail_30Sep2026-31Oct2026.csv',k:'LinkedIn Learning',rows:603,ok:598,w:5,e:0,when:'01/11/2026'},
+ {f:'Pluralsight_CourseSummary_202610.csv',k:'Pluralsight',rows:67,ok:67,w:0,e:0,when:'01/11/2026'},
+ {f:'generic_KLx_AC_PIFOR_20261106.csv',k:'PIFOR (perfis de formação)',rows:1155,ok:1149,w:4,e:2,when:'06/11/2026'},
+ {f:'IFCAM_PIFOR_Training_List_2026.xlsx',k:'Lista de formações PIFOR',rows:42,ok:42,w:0,e:0,when:'06/11/2026'}
+];
+const ERR=[['412','pedro.silva.01233@example','E-mail inválido (domínio em falta)','Erro'],['988','—','Email K Lx vazio','Erro'],['1201','marta.reis.00822@example.invalid','Manager Email não existe no diretório','Aviso'],['1544','joao.neves.01007@example.invalid','Business Unit vazia: usado Other BU','Aviso'],['2210','ana.cruz.02114@example.invalid','Data de entrada no futuro (01/01/2027)','Erro']];
+let impSel=0,impStep=3;
+
+const MOVES=[
+ ['Novo colaborador','Aurora Vale','Entrada em AZQORE, gestor Pedro Almeida Luar','g'],
+ ['Saída','Tiago Almeida','Inativo desde 02/12/2026','r'],
+ ['Internalização','Catarina Almeida','Externo → Interno, novo e-mail K Lx','a'],
+ ['Mudança de gestor','Afonso Almeida','Novo gestor: Pedro Almeida Luar','a'],
+ ['Mudança de BU','Tomas Almeida','Nova BU: CACIB','a'],
+ ['Dados alterados','Miguel Almeida Luar','Cargo: Senior Synthetic Specialist','a'],
+ ['Mobilidade interna','Beatriz Almeida','CACIB · Synthetic Mobility Team','a'],
+ ['Recálculo PIFOR','Mariana Almeida','BU CACIB: novo perfil PIFOR','a'],
+ ['Sem alteração','Clara Almeida','—','n']
+];
+let ifcamGen=false;
+
+let RULES=[
+ ['Limite de curso curto','Cursos até este número de horas são curtos',20,'h'],
+ ['Aviso para curso curto','Dias antes do prazo para passar a "Em risco"',15,'dias'],
+ ['Aviso para curso longo','Dias antes do prazo para passar a "Em risco"',30,'dias'],
+ ['Aviso de certificação','Dias antes da expiração para alertar',60,'dias'],
+ ['Prazo inicial PIFOR','Dias para concluir após atribuição',30,'dias']
+];
+let TOG=[['"Em risco" conta como conforme','Usado no cálculo das taxas de compliance',true],['Denominador zero mostra N/A','Equipa sem formações obrigatórias',true],['Lembretes automáticos por e-mail','Enviados 7 dias antes do prazo',false]];
+
+let AUDIT=[
+ ['10/12/2026 09:14','Adriana Ramos','Enviou lembrete','Tiago Almeida','Formação em atraso'],
+ ['10/12/2026 08:52','Pedro Almeida Luar','Importou ficheiro','KLx360_Employee','2650 linhas válidas, 8 erros'],
+ ['09/12/2026 17:30','Pedro Almeida Luar','Validou certificação','Teresa Almeida','Synthetic Professional Certificate'],
+ ['09/12/2026 16:05','Adriana Ramos','Aprovou pedido','R043 · Mariana Esteves','Encaminhado para Formação'],
+ ['09/12/2026 11:20','Pedro Almeida Luar','Alterou regra','Aviso de certificação','45 → 60 dias'],
+ ['08/12/2026 10:02','Pedro Almeida Luar','Gerou diretório IFCAM','Ficheiro de fluxo','9 movimentos']
+];
+const now=()=>REF+' '+new Date().toTimeString().slice(0,5);
+const log=(who,a,t,d)=>AUDIT.unshift([now(),who,a,t,d]);
+
+let role='emp';
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('show'),2600)};
+
+// ---- views ----
+const V={};
+V['e-home']=()=>{
+ const pend=MY.filter(a=>a.s!=='c');const r=pend.filter(a=>a.s==='r').length,a=pend.filter(a=>a.s==='a').length;
+ return `<div class="top"><div><h1>Olá, Adriana</h1><p>Data de referência ${REF}. Tem ${r} formação em atraso e ${a} em risco.</p></div><span class="note">Dados de exemplo do dataset sintético KLX</span></div>
+ <div class="grid g4" style="margin-bottom:16px">
+  <div class="kpi hero"><span class="l">O meu estado de compliance</span><span class="v">${r?'Em atraso':'Em dia'}</span><span class="d">3 de 5 obrigatórias por concluir</span></div>
+  <button class="kpi" data-go="e-home" data-f="r"><span class="l">Em atraso</span><span class="v" style="color:var(--r)">${r}</span><span class="d">${badge('r')}</span></button>
+  <button class="kpi"><span class="l">Em risco (próx. 15 dias)</span><span class="v" style="color:var(--a)">${a}</span><span class="d">${badge('a')}</span></button>
+  <button class="kpi" data-go="e-cert"><span class="l">Certificações válidas</span><span class="v">${MYCERT.length}</span><span class="d">Nenhuma a expirar em 60 dias</span></button>
+ </div>
+ <div class="grid g21">
+  <div class="card"><div class="hd"><h2>As minhas formações</h2><div class="chips" role="group" aria-label="Filtro"><button class="chip on">Por concluir</button><button class="chip">Concluídas</button></div></div>
+   <div class="list">${MY.map(x=>`<div class="item"><div class="row" style="flex:1;flex-wrap:nowrap">${prov(x.p)}<div><div class="t">${esc(x.t)}</div><div class="s">${x.type} · ${x.p} · ${x.h} h · prazo ${x.due}</div><div class="bar" style="width:160px;margin-top:6px" aria-label="Progresso ${x.prog}%"><i style="width:${x.prog}%;background:var(--brand)"></i></div></div></div><div class="row">${badge(x.s)}${x.s!=='c'?`<button class="btn s" data-open-course="${x.id}">Abrir curso</button>`:''}</div></div>`).join('')}</div></div>
+  <div class="grid" style="align-content:start">
+   <div class="card"><h2>Próximos prazos</h2><ul class="tl">${MY.filter(x=>x.s!=='c').map(x=>`<li class="${x.s==='r'?'now':''}"><b>${x.due}</b> · ${esc(x.t.slice(0,38))}…<br>${badge(x.s)}</li>`).join('')}</ul></div>
+   <div class="card"><h2>Recomendado para si</h2>${RECS.length?`<div class="list">${RECS.map(x=>`<div class="item"><div><div class="t">${esc(x.t)}</div><div class="s">${x.p} · ${x.h} h · por ${esc(x.by)}</div></div><div class="row"><button class="btn s p" data-rec="${x.id}" data-acc="1">Aceitar</button><button class="btn s" data-rec="${x.id}">Recusar</button></div></div>`).join('')}</div>`:'<p class="note">Sem recomendações pendentes.</p>'}</div>
+  </div>
+ </div>`;
+};
+let catF={p:new Set(),c:new Set(),paid:false,q:''};
+V['e-cat']=()=>{
+ const L=CAT.filter(c=>(!catF.p.size||catF.p.has(c.p))&&(!catF.c.size||catF.c.has(c.c))&&(!catF.paid||c.cost>0)&&c.t.toLowerCase().includes(catF.q.toLowerCase()));
+ const cb=(g,v)=>`<label class="chk"><input type="checkbox" data-cf="${g}" value="${v}" ${catF[g].has(v)?'checked':''}> ${v} <span class="note">(${CAT.filter(c=>c[g]===v).length})</span></label>`;
+ return `<div class="top"><div><h1>Catálogo</h1><p>385 formações de IFCAM, LinkedIn Learning e Pluralsight. Amostra de ${CAT.length} neste protótipo.</p></div></div>
+ <div class="cat"><div class="card" style="align-self:start">
+  <div class="f"><label for="q">Pesquisar</label><input id="q" type="text" value="${esc(catF.q)}" placeholder="Ex.: Docker"></div>
+  <fieldset><legend>Fornecedor</legend>${['IFCAM','LinkedIn','Pluralsight'].map(v=>cb('p',v)).join('')}</fieldset>
+  <fieldset><legend>Categoria</legend>${['Compliance','Strategic'].map(v=>cb('c',v)).join('')}</fieldset>
+  <fieldset><legend>Custo</legend><label class="chk"><input type="checkbox" id="paid" ${catF.paid?'checked':''}> Só pagos (precisa de aprovação)</label></fieldset>
+ </div>
+ <div><p class="note" style="margin-top:0">${L.length} resultados</p><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(230px,1fr))">${L.map(c=>`<div class="card ccard"><div class="row">${prov(c.p)}<span class="tag">${c.c}</span><span class="tag">${c.h<=20?'Curto':'Longo'} · ${c.h} h</span></div><div class="t">${esc(c.t)}</div><div class="row" style="margin-top:auto;justify-content:space-between"><b>${c.cost?c.cost+' €':'Gratuito'}</b>${role==='emp'?`<button class="btn s ${c.cost?'':'p'}" data-enrol="${c.i}">${c.cost?'Pedir aprovação':'Inscrever'}</button>`:role==='trn'?`<button class="btn s" data-bulk="${c.i}">Atribuir em massa</button>`:''}</div></div>`).join('')}</div></div></div>`;
+};
+const flow=s=>`<ul class="tl">${[['Pedido enviado','Colaborador'],['Aprovação do gestor','Adriana Ramos'],['Validação da Formação','Pedro Almeida Luar'],['Aprovação financeira','Só cursos pagos']].map((x,i)=>`<li class="${i<s?'done':i===s?'now':''}"><b>${x[0]}</b><br><span class="note">${x[1]}${i===s?' · a aguardar':''}</span></li>`).join('')}</ul>`;
+V['e-req']=()=>`<div class="top"><div><h1>Os meus pedidos</h1><p>Acompanhe cada pedido no fluxo Gestor → Formação → Financeiro.</p></div><button class="btn p" data-go="e-cat">Novo pedido</button></div>
+ <div class="grid g2">${MYREQ.map(r=>`<div class="card"><div class="hd"><h2>${esc(r.t)}</h2>${badge('a','Pendente')}</div><dl class="kv"><dt>Fornecedor</dt><dd>${r.p}</dd><dt>Custo</dt><dd>${r.cost?r.cost+' €':'Gratuito'}</dd><dt>Pedido em</dt><dd>${r.date}</dd></dl>${flow(r.step)}</div>`).join('')}</div>`;
+V['e-cert']=()=>`<div class="top"><div><h1>Certificações</h1><p>Registe uma certificação. A equipa de Formação valida e é avisado 60 dias antes de expirar.</p></div><button class="btn p" id="addCert">Registar certificação</button></div>
+ <div class="card scroll"><table class="stack"><thead><tr><th>Certificação</th><th>Emissor</th><th>Expira</th><th>Estado</th></tr></thead><tbody>${MYCERT.map(c=>`<tr><td><b>${esc(c.n)}</b></td><td>${esc(c.iss)}</td><td>${esc(c.exp)}</td><td>${badge(c.st==='Validada'?'g':'a',c.st)}</td></tr>`).join('')}</tbody></table></div>`;
+
+V['m-team']=()=>{
+ const cnt=k=>TEAM.filter(t=>t.s===k).length;
+ const L=TEAM.filter(t=>tf==='all'||t.s===tf);
+ const comp=Math.round(100*(57-9)/57);
+ return `<div class="top"><div><h1>Risco da equipa</h1><p>57 colaboradores ativos · LCL. ${cnt('r')} pessoas com formação em atraso.</p></div><button class="btn p" id="remAll">Lembrar todos em atraso</button></div>
+ <div class="grid g4" style="margin-bottom:16px">
+  <div class="kpi hero"><span class="l">Taxa de compliance da equipa</span><span class="v">${comp}%</span><span class="d">"Em risco" conta como conforme</span></div>
+  ${[['r','Em atraso',9],['a','Em risco',14],['g','Em dia',33]].map(k=>`<button class="kpi" data-tf="${k[0]}"><span class="l">${k[1]}</span><span class="v" style="color:var(--${k[0]})">${k[2]}</span><span class="d">${badge(k[0])}</span></button>`).join('')}
+ </div>
+ <div class="card"><div class="hd"><h2>Colaboradores</h2><div class="chips" role="group" aria-label="Filtrar por estado">${[['all','Todos'],['r','Em atraso'],['a','Em risco'],['g','Em dia'],['n','N/A']].map(c=>`<button class="chip ${tf===c[0]?'on':''}" data-tf="${c[0]}">${c[1]}</button>`).join('')}</div></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Nome</th><th>Equipa</th><th>Obrigatórias</th><th>Próximo prazo</th><th>Estado</th><th>Ação</th></tr></thead><tbody>
+ ${L.map(t=>`<tr><td><b>${esc(t.n)}</b></td><td>${esc(t.team)}</td><td>${t.done}</td><td>${t.due}</td><td>${badge(t.s)}</td><td>${t.s==='r'||t.s==='a'?(t.rem?'<span class="note">Lembrete enviado</span>':`<button class="btn s" data-rem="${esc(t.n)}">Lembrar</button>`):''}</td></tr>`).join('')}
+ </tbody></table></div><p class="note">A mostrar ${L.length} de 57 (amostra). Clique num cartão acima para filtrar.</p></div>`;
+};
+let wiz={s:1,who:new Set(['Adriana Esteves','Goncalo Gomes','Eva Oliveira']),course:6,type:'Obrigatório',due:'2027-01-31',rem:true};
+V['m-assign']=()=>{
+ const st=['Escolher pessoas','Curso e prazo','Rever'];
+ let body='';
+ if(wiz.s===1) body=`<p class="note">${wiz.who.size} selecionados</p><div class="scroll"><table><thead><tr><th></th><th>Nome</th><th>Equipa</th><th>Estado</th></tr></thead><tbody>${TEAM.map(t=>`<tr><td><input type="checkbox" aria-label="${esc(t.n)}" data-who="${esc(t.n)}" ${wiz.who.has(t.n)?'checked':''} style="width:18px;height:18px"></td><td>${esc(t.n)}</td><td>${esc(t.team)}</td><td>${badge(t.s)}</td></tr>`).join('')}</tbody></table></div>`;
+ if(wiz.s===2) body=`<div class="f"><label for="wc">Curso</label><select id="wc">${CAT.map(c=>`<option value="${c.i}" ${c.i===wiz.course?'selected':''}>${esc(c.t)} (${c.p})</option>`).join('')}</select></div>
+  <div class="f2"><div class="f"><label for="wt">Tipo</label><select id="wt">${['Obrigatório','Recomendação'].map(o=>`<option ${o===wiz.type?'selected':''}>${o}</option>`).join('')}</select></div><div class="f"><label for="wd">Prazo</label><input id="wd" type="date" value="${wiz.due}"></div></div>
+  <div class="setting"><div><b>Lembrete automático</b><div class="s">E-mail 7 dias antes do prazo</div></div><button class="sw" id="wr" aria-pressed="${wiz.rem}" aria-label="Lembrete automático"></button></div>`;
+ if(wiz.s===3){const c=CAT[wiz.course];body=`<dl class="kv"><dt>Pessoas</dt><dd>${[...wiz.who].map(esc).join(', ')}</dd><dt>Curso</dt><dd>${esc(c.t)}</dd><dt>Tipo</dt><dd>${wiz.type}</dd><dt>Prazo</dt><dd>${wiz.due.split('-').reverse().join('/')}</dd><dt>Classificação</dt><dd>${c.h<=20?'Curso curto: "Em risco" 15 dias antes':'Curso longo: "Em risco" 30 dias antes'}</dd><dt>Lembrete</dt><dd>${wiz.rem?'Sim':'Não'}</dd></dl>`}
+ return `<div class="top"><div><h1>Atribuir formação</h1><p>Atribua ou recomende um curso à sua equipa.</p></div></div>
+ <div class="card" style="max-width:760px"><div class="steps">${st.map((x,i)=>`<div class="${i<wiz.s?'on':''}">${i+1}. ${x}</div>`).join('')}</div>${body}
+ <div class="row" style="justify-content:flex-end;margin-top:16px">${wiz.s>1?'<button class="btn" id="wb">Voltar</button>':''}<button class="btn p" id="wn">${wiz.s<3?'Continuar':(wiz.type==='Obrigatório'?'Atribuir':'Recomendar')}</button></div></div>`;
+};
+const apprView=(step,title,sub)=>{
+ const L=APPR.filter(a=>a.step===step&&(step!==3||a.cost>0));
+ return `<div class="top"><div><h1>${title}</h1><p>${sub}</p></div></div>
+ <div class="grid g4" style="margin-bottom:16px"><div class="kpi"><span class="l">À espera de si</span><span class="v">${L.length}</span></div><div class="kpi"><span class="l">Valor pendente</span><span class="v">${L.reduce((s,a)=>s+a.cost,0)} €</span></div><div class="kpi"><span class="l">Tempo médio de decisão</span><span class="v">1,4 dias</span></div></div>
+ <div class="card scroll">${L.length?`<table class="stack"><thead><tr><th>Pedido</th><th>Colaborador</th><th>Curso</th><th>Custo</th><th>Data</th><th>Estado</th></tr></thead><tbody>${L.map(a=>`<tr class="click" data-appr="${a.id}" tabindex="0"><td>${a.id}</td><td><b>${esc(a.who)}</b><br><span class="note">${esc(a.team)}</span></td><td>${esc(a.c)}</td><td>${a.cost?a.cost+' €':'Gratuito'}</td><td>${a.date}</td><td>${badge('a','A aguardar '+STEPN[step].toLowerCase())}</td></tr>`).join('')}</tbody></table>`:'<p>Tudo aprovado. Sem pedidos pendentes.</p>'}</div>`;
+};
+V['m-appr']=()=>apprView(1,'Aprovações','Pedidos da sua equipa. Ao aprovar, o pedido segue para a equipa de Formação.');
+V['t-appr']=()=>apprView(2,'Aprovações da Formação','Pedidos já aprovados pelo gestor. Pagos seguem para o Financeiro.');
+V['f-appr']=()=>apprView(3,'Pedidos pagos','Só cursos pagos já aprovados pelo gestor e pela Formação.');
+
+V['t-comp']=()=>{
+ const tot=BU.reduce((s,b)=>s+b.hc,0);
+ const rate=Math.round(BU.reduce((s,b)=>s+b.hc*(b.g+b.a),0)/tot);
+ let content;
+ if(!drill.bu){
+  content=`<div class="card"><div class="hd"><h2>Compliance por Business Unit</h2><span class="note">Clique numa BU para ver as equipas</span></div>
+  ${BU.map(b=>`<div class="hbar"><button data-bu="${b.n}">${b.n}</button><div class="bar" role="img" aria-label="${b.g}% em dia, ${b.a}% em risco, ${b.r}% em atraso"><i style="width:${b.g}%;background:var(--g)"></i><i style="width:${b.a}%;background:#e6a23c"></i><i style="width:${b.r}%;background:var(--coral)"></i></div><b>${b.g+b.a}%</b></div>`).join('')}
+  <div class="row note" style="margin-top:10px">${badge('g')} ${badge('a')} ${badge('r')}</div></div>`;
+ } else if(!drill.team){
+  const T=drill.bu==='LCL'?LCLT:LCLT.map((t,i)=>[drill.bu+' · Equipa '+(i+1),t[1],t[2],t[3],t[4]]);
+  content=`<div class="crumb"><button data-bu="">Todas as BUs</button> / ${esc(drill.bu)}</div><div class="card"><h2>${esc(drill.bu)}: equipas</h2><div class="scroll"><table class="stack"><thead><tr><th>Equipa</th><th>Pessoas</th><th>Distribuição</th><th>Taxa</th></tr></thead><tbody>${T.map(t=>`<tr class="click" data-team="${esc(t[0])}" tabindex="0"><td><b>${esc(t[0])}</b></td><td>${t[1]}</td><td style="width:40%"><div class="bar"><i style="width:${t[2]}%;background:var(--g)"></i><i style="width:${t[3]}%;background:#e6a23c"></i><i style="width:${t[4]}%;background:var(--coral)"></i></div></td><td>${badge(t[4]>15?'r':t[4]>0?'a':'g',(t[2]+t[3])+'%')}</td></tr>`).join('')}</tbody></table></div></div>`;
+ } else {
+  content=`<div class="crumb"><button data-bu="">Todas as BUs</button> / <button data-bu="${esc(drill.bu)}">${esc(drill.bu)}</button> / ${esc(drill.team)}</div><div class="card"><div class="hd"><h2>${esc(drill.team)}: pessoas</h2><button class="btn s" id="remTeam">Lembrar em atraso</button></div><div class="scroll"><table class="stack"><thead><tr><th>Nome</th><th>Obrigatórias</th><th>Próximo prazo</th><th>Estado</th></tr></thead><tbody>${TEAM.slice(0,8).map(t=>`<tr><td>${esc(t.n)}</td><td>${t.done}</td><td>${t.due}</td><td>${badge(t.s)}</td></tr>`).join('')}</tbody></table></div></div>`;
+ }
+ return `<div class="top"><div><h1>Compliance da empresa</h1><p>${tot.toLocaleString('pt-PT')} colaboradores ativos nas 9 maiores BUs · referência ${REF}</p></div><span class="note">Percentagens ilustrativas</span></div>
+ <div class="grid g4" style="margin-bottom:16px"><div class="kpi hero"><span class="l">Taxa global de compliance</span><span class="v">${rate}%</span><span class="d">+3 pp vs. novembro</span></div>
+ <div class="kpi"><span class="l">BU com menor taxa</span><span class="v">LCL</span><span class="d">${badge('r','80%')}</span></div>
+ <div class="kpi"><span class="l">Certificações a expirar (60 d)</span><span class="v">20</span><span class="d">20 já expiradas</span></div>
+ <div class="kpi"><span class="l">Pedidos pendentes</span><span class="v">40</span><span class="d">20 pagos</span></div></div>${content}`;
+};
+V['t-exec']=()=>{
+ const months=['Jul','Ago','Set','Out','Nov','Dez'],vals=[79,80,82,83,85,88];
+ return `<div class="top"><div><h1>A compliance subiu para 88% em dezembro</h1><p>Dashboard executivo · seis meses · todas as BUs</p></div><span class="note">Tendência ilustrativa; contagens do dataset</span></div>
+ <div class="grid g4" style="margin-bottom:16px">
+  <button class="kpi hero" data-go="t-comp"><span class="l">Taxa de compliance</span><span class="v">88%</span><span class="d">+3 pp vs. novembro</span></button>
+  <div class="kpi"><span class="l">Colaboradores ativos</span><span class="v">1 246</span><span class="d">1 novo, 1 saída em dezembro</span></div>
+  <div class="kpi"><span class="l">Investimento aprovado</span><span class="v">3 000 €</span><span class="d">20 pedidos pagos aprovados</span></div>
+  <button class="kpi" data-go="t-cert"><span class="l">Certificações em risco</span><span class="v" style="color:var(--r)">40</span><span class="d">20 expiradas + 20 em 60 dias</span></button>
+ </div>
+ <div class="grid g21"><div class="card"><h2>Taxa de compliance por mês</h2><div style="display:flex;gap:12px;align-items:flex-end;height:220px;padding-top:16px">${vals.map((v,i)=>`<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end"><b style="font-size:13px">${v}%</b><div style="width:100%;max-width:56px;height:${(v-60)*5}px;background:${i===5?'var(--brand)':'var(--lime)'};border-radius:8px 8px 0 0"></div><span class="note">${months[i]}</span></div>`).join('')}</div></div>
+ <div class="card"><h2>Horas de formação (outubro)</h2>${[['LinkedIn Learning',603,'#0a66c2'],['Pluralsight',67,'#c2185b'],['IFCAM',3870,'#0b6e4f']].map(x=>`<div style="margin:10px 0"><div class="row" style="justify-content:space-between"><span>${x[0]}</span><b>${x[1]} registos</b></div><div class="bar"><i style="width:${Math.min(100,x[1]/40)}%;background:${x[2]}"></i></div></div>`).join('')}<button class="btn s" data-ask="Resume os KPIs de dezembro para a direção" style="margin-top:8px">Pedir resumo à IA</button></div></div>`;
+};
+V['t-imp']=()=>{
+ const f=FILES[impSel];
+ return `<div class="top"><div><h1>Importações</h1><p>Carregue os ficheiros de origem e veja o diagnóstico antes de confirmar.</p></div><button class="btn p" id="newImp">Nova importação</button></div>
+ <div class="grid g21"><div class="card"><div class="steps">${['1. Carregar','2. Mapear colunas','3. Rever'].map((x,i)=>`<div class="${i<impStep?'on':''}">${x}</div>`).join('')}</div>
+  <h2>${esc(f.k)}</h2><p class="note">${esc(f.f)} · ${f.rows.toLocaleString('pt-PT')} linhas</p>
+  <div class="cnt3"><div><b>${f.ok.toLocaleString('pt-PT')}</b><span>Linhas válidas</span></div><div><b style="color:var(--a)">${f.w}</b><span>Avisos</span></div><div><b style="color:var(--r)">${f.e}</b><span>Erros (não importadas)</span></div></div>
+  ${f.e||f.w?`<div class="chips" style="margin-bottom:8px"><button class="chip on">Problemas (${f.e+f.w})</button><button class="chip">A importar (${f.ok})</button></div><div class="scroll"><table class="stack"><thead><tr><th>Linha</th><th>E-mail</th><th>Motivo</th><th>Tipo</th></tr></thead><tbody>${ERR.slice(0,Math.min(5,f.e+f.w)).map(e=>`<tr><td>${e[0]}</td><td>${esc(e[1])}</td><td>${esc(e[2])}</td><td>${badge(e[3]==='Erro'?'r':'a',e[3])}</td></tr>`).join('')}</tbody></table></div>`:'<p>'+badge('g','Sem problemas')+'</p>'}
+  <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" id="expErr">Copiar lista de erros</button><button class="btn p" id="confImp">Confirmar importação</button></div></div>
+  <div class="card"><h2>Ficheiros de origem</h2><div class="list">${FILES.map((x,i)=>`<button class="item" data-imp="${i}" style="border:0;border-bottom:1px solid var(--line);background:${i===impSel?'var(--lime)':'none'};text-align:left;width:100%;padding:12px 8px;border-radius:8px"><div><div class="t">${esc(x.k)}</div><div class="s">Último: ${x.when}</div></div>${badge(x.e?'r':x.w?'a':'g',x.e?x.e+' erros':x.w?x.w+' avisos':'OK')}</button>`).join('')}</div></div></div>`;
+};
+V['t-ifcam']=()=>`<div class="top"><div><h1>Diretório IFCAM</h1><p>Gere o ficheiro de fluxo do diretório e reveja o que mudou desde o último envio.</p></div><button class="btn p" id="genIfcam">${ifcamGen?'Gerar novamente':'Gerar ficheiro'}</button></div>
+ ${ifcamGen?`<div class="card" style="margin-bottom:16px"><div class="hd"><h2>Relatório de mudanças · ${REF}</h2><button class="btn s" id="copyRep">Copiar relatório</button></div>
+ <div class="cnt3"><div><b style="color:var(--g)">1</b><span>Entradas</span></div><div><b style="color:var(--r)">1</b><span>Saídas</span></div><div><b style="color:var(--a)">6</b><span>Alterações</span></div><div><b>1</b><span>Recálculo PIFOR</span></div><div><b>1 245</b><span>Sem alteração</span></div></div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Tipo</th><th>Colaborador</th><th>Detalhe</th></tr></thead><tbody>${MOVES.map(m=>`<tr><td>${badge(m[3],m[0])}</td><td><b>${esc(m[1])}</b></td><td>${esc(m[2])}</td></tr>`).join('')}</tbody></table></div></div>`:
+ `<div class="card"><div class="drop"><b>Ainda não gerou o ficheiro de hoje.</b><br>O último foi gerado em 08/12/2026. Clique em "Gerar ficheiro" para ver o relatório de mudanças.</div></div>`}`;
+V['t-cert']=()=>`<div class="top"><div><h1>Validar certificações</h1><p>12 registos à espera de validação.</p></div></div>
+ <div class="card scroll"><table class="stack"><thead><tr><th>Colaborador</th><th>Certificação</th><th>Expira</th><th>Evidência</th><th>Ação</th></tr></thead><tbody>${['Antonio Almeida','Leonor Barros','Rafael Esteves','Vera Gomes','Diogo Henriques'].map((n,i)=>`<tr><td><b>${n}</b></td><td>Synthetic Professional Certificate</td><td>${['20/12/2026','31/12/2027','15/01/2027','31/12/2027','01/03/2027'][i]}</td><td><span class="tag">evidence://CERT0${i+5}</span></td><td><div class="row"><button class="btn s p" data-val="${n}">Validar</button><button class="btn s danger" data-val="${n}" data-rej="1">Rejeitar</button></div></td></tr>`).join('')}</tbody></table></div>`;
+V['t-set']=()=>`<div class="top"><div><h1>Regras</h1><p>Valores que calculam o semáforo e os avisos. Mudanças ficam na auditoria.</p></div><button class="btn p" id="saveRules">Guardar</button></div>
+ <div class="grid g2"><div class="card"><h2>Prazos e limites</h2>${RULES.map((r,i)=>`<div class="setting"><div><b>${r[0]}</b><div class="s">${r[1]}</div></div><div class="row"><label class="note" for="ru${i}" hidden>${r[0]}</label><input id="ru${i}" type="number" value="${r[2]}" data-rule="${i}"><span class="note">${r[3]}</span></div></div>`).join('')}</div>
+ <div class="card"><h2>Comportamento</h2>${TOG.map((t,i)=>`<div class="setting"><div><b>${t[0]}</b><div class="s">${t[1]}</div></div><button class="sw" data-tog="${i}" aria-pressed="${t[2]}" aria-label="${esc(t[0])}"></button></div>`).join('')}<div class="setting"><div><b>Data de referência</b><div class="s">Usada em todos os cálculos da demo</div></div><input type="text" value="${REF}" style="width:130px" aria-label="Data de referência"></div></div></div>`;
+V['t-audit']=()=>`<div class="top"><div><h1>Auditoria</h1><p>Todas as ações registadas, mais recentes primeiro.</p></div><button class="btn" id="copyAudit">Copiar CSV</button></div>
+ <div class="card scroll"><div class="chips" style="margin-bottom:10px"><button class="chip on">Todas</button><button class="chip">Lembretes</button><button class="chip">Aprovações</button><button class="chip">Importações</button><button class="chip">Regras</button></div><table class="stack"><thead><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Alvo</th><th>Detalhe</th></tr></thead><tbody>${AUDIT.map(a=>`<tr><td>${a[0]}</td><td>${esc(a[1])}</td><td><b>${esc(a[2])}</b></td><td>${esc(a[3])}</td><td>${esc(a[4])}</td></tr>`).join('')}</tbody></table></div>`;
+
+// ---- render ----
+const DEF={emp:'e-home',mgr:'m-team',trn:'t-comp',fin:'f-appr'};
+const ROLEOF=v=>v.startsWith('m-')?'mgr':v.startsWith('t-')?'trn':v.startsWith('f-')?'fin':'emp';
+function render(){
+ let v=location.hash.slice(1);
+ if(!V[v]) v=DEF[role];
+ if(v!=='e-cat'&&ROLEOF(v)!==role){role=ROLEOF(v)}
+ if(v==='e-cat'&&role!=='emp'&&role!=='trn') role='emp';
+ $('#role').value=role;$('#whoName').textContent=USERS[role].n;$('#whoRole').textContent=USERS[role].r;
+ const cnt={'m-appr':APPR.filter(a=>a.step===1).length,'t-appr':APPR.filter(a=>a.step===2).length,'f-appr':APPR.filter(a=>a.step===3&&a.cost>0).length};
+ $('#nav').innerHTML=NAV[role].map(n=>`<a href="#${n[0]}" class="${n[0]===v?'on':''}" ${n[0]===v?'aria-current="page"':''}>${n[1]}${n[2]?`<span class="cnt">${cnt[n[0]]??n[2]}</span>`:''}</a>`).join('');
+ if(v!==cur)closeP('side');
+ $('#main').innerHTML=V[v]();
+ cur=v;
+}
+let cur='';
+const go=v=>{if(location.hash==='#'+v)render();else location.hash=v};
+window.addEventListener('hashchange',render);
+$('#role').addEventListener('change',e=>{role=e.target.value;closeP('side');go(DEF[role]);suggest()});
+
+// ---- panels & modal ----
+const openP=id=>$('#'+id).classList.add('open');
+const closeP=id=>$('#'+id).classList.remove('open');
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>closeP(b.dataset.close)));
+const modal=h=>{$('#modalB').innerHTML=h;$('#modal').classList.add('open');$('#modalB').querySelector('input,select,button')?.focus()};
+const closeM=()=>$('#modal').classList.remove('open');
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal'||e.target.dataset.m==='x')closeM()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeM();closeP('side');closeP('ai')}});
+
+function openAppr(id){
+ const a=APPR.find(x=>x.id===id);if(!a)return;
+ document.querySelectorAll('tr[data-appr]').forEach(r=>r.classList.toggle('sel',r.dataset.appr===id));
+ $('#sideT').textContent='Pedido '+a.id;
+ $('#sideB').innerHTML=`<div class="row" style="margin-bottom:8px">${badge('a','A aguardar '+STEPN[a.step].toLowerCase())}</div><h2 style="margin-bottom:4px">${esc(a.c)}</h2><p class="note" style="margin:0">${a.p}</p>
+ <dl class="kv"><dt>Colaborador</dt><dd>${esc(a.who)} · ${esc(a.team)}</dd><dt>Custo</dt><dd>${a.cost?a.cost+' €':'Gratuito'}</dd><dt>Pedido em</dt><dd>${a.date}</dd><dt>Justificação</dt><dd>${esc(a.just)}</dd><dt>Compliance atual</dt><dd>${badge(a.who==='Adriana Esteves'?'r':'g')}</dd></dl>
+ <h3>Fluxo</h3>${flow(a.step)}<div class="f"><label for="cm">Comentário (obrigatório para recusar)</label><textarea id="cm" rows="3"></textarea></div>`;
+ const last=a.step===3||(a.step===2&&!a.cost);
+ $('#sideF').innerHTML=`<button class="btn danger" data-dec="rej">Recusar</button><button class="btn" data-dec="more">Pedir mais informação</button><button class="btn p" data-dec="ok">${last?'Aprovar':'Aprovar e encaminhar'}</button>`;
+ $('#sideF').dataset.id=id;openP('side');
+}
+$('#sideF').addEventListener('click',e=>{
+ const d=e.target.dataset.dec;if(!d)return;
+ const a=APPR.find(x=>x.id===$('#sideF').dataset.id);const cm=$('#cm').value.trim();
+ const actor=USERS[role].n;
+ if((d==='rej'||d==='more')&&!cm){$('#cm').focus();toast('Escreva um comentário primeiro.');return}
+ if(d==='ok'){
+  const last=a.step===3||(a.step===2&&!a.cost);
+  log(actor,'Aprovou pedido',a.id+' · '+a.who,last?'Aprovação final':'Encaminhado para '+STEPN[a.step+1]);
+  if(last){APPR=APPR.filter(x=>x!==a);toast('Pedido aprovado. '+a.who+' foi notificado(a).')}
+  else{a.step++;toast('Aprovado. O pedido segue para '+(a.step===2?'a equipa de Formação':'o Financeiro')+'.')}
+ } else {
+  log(actor,d==='rej'?'Recusou pedido':'Pediu informação',a.id+' · '+a.who,cm);
+  if(d==='rej')APPR=APPR.filter(x=>x!==a);
+  toast(d==='rej'?'Pedido recusado.':'Pedido devolvido a '+a.who+' com o seu comentário.');
+ }
+ closeP('side');render();
+});
+
+// ---- AI ----
+const SUG={
+ emp:['O que me falta para ficar em dia?','Quais formações vencem este mês?','Que curso de dados me recomendas?','Como peço um curso pago?'],
+ mgr:['Quem da minha equipa está em atraso?','Resume o risco da equipa FBI - BUS','Que pedidos estão à minha espera?'],
+ trn:['Que BU tem a menor taxa de compliance?','Quantas certificações expiram em 60 dias?','O que mudou no diretório IFCAM?','Resume os KPIs de dezembro para a direção'],
+ fin:['Quanto está pendente de aprovação?','Quanto aprovámos este ano?']
+};
+const ANS={
+ 'O que me falta para ficar em dia?':'Tem 1 formação em atraso: <b>Media update: From text-to-image to 3D and beyond</b> (prazo 01/12/2026, 40% feita). A seguir vence <b>Project Management Foundations: Budgets</b> a 15/12/2026, já "Em risco". Ao concluir a primeira, o seu estado passa a amarelo.',
+ 'Quais formações vencem este mês?':'Em dezembro: Media update (01/12, em atraso) e Project Management Foundations: Budgets (15/12, em risco). SQL Essential Training só vence a 01/02/2027.',
+ 'Que curso de dados me recomendas?':'Como Developer Mainframe com SQL atribuído, sugiro <b>Python for Data Science and Machine Learning Essentials</b> (LinkedIn, 4 h, 150 €, precisa de aprovação) ou <b>Working with Custom Visuals and Themes in Power BI</b> (Pluralsight, gratuito).',
+ 'Como peço um curso pago?':'No Catálogo, filtre "Só pagos" e clique em "Pedir aprovação". O pedido passa pela sua gestora (Adriana Ramos), pela Formação e pelo Financeiro. Acompanha o estado em "Os meus pedidos".',
+ 'Quem da minha equipa está em atraso?':'9 de 57 pessoas. Nos primeiros da lista: Adriana Esteves (01/12), Tiago Almeida (05/12) e Goncalo Gomes (08/12). Pode lembrar todos com um clique em "Lembrar todos em atraso".',
+ 'Resume o risco da equipa FBI - BUS':'FBI - BUS tem 15 pessoas: 60% em dia, 20% em risco e 20% em atraso. É a equipa com mais atrasos na sua área.',
+ 'Que pedidos estão à minha espera?':'3 pedidos: R055 Adriana Esteves (gratuito), R058 Eva Oliveira (150 €) e R068 Salvador Faria (150 €).',
+ 'Que BU tem a menor taxa de compliance?':'LCL, com 80% (65% em dia + 15% em risco) e 20% em atraso. A equipa FBI - BUS é a principal causa.',
+ 'Quantas certificações expiram em 60 dias?':'20 certificações expiram até 08/02/2027 e outras 20 já expiraram. 12 registos aguardam validação.',
+ 'O que mudou no diretório IFCAM?':'Desde 08/12: 1 entrada (Aurora Vale, AZQORE), 1 saída (Tiago Almeida), 6 alterações (internalização, gestor, BU, cargo, mobilidade) e 1 recálculo PIFOR.',
+ 'Resume os KPIs de dezembro para a direção':'A compliance subiu para 88% (+3 pp). 1 246 colaboradores ativos. 3 000 € aprovados em 20 cursos pagos. Atenção: 40 certificações expiradas ou a expirar em 60 dias e LCL abaixo da média.',
+ 'Quanto está pendente de aprovação?':'2 pedidos pagos chegaram ao Financeiro: 300 €. Outros 4 estão na Formação.',
+ 'Quanto aprovámos este ano?':'3 000 € em 20 pedidos pagos aprovados.'
+};
+function say(q){
+ const c=$('#chat');c.insertAdjacentHTML('beforeend',`<div class="msg u">${esc(q)}</div><div class="msg bot">${ANS[q]||'Neste protótipo só respondo às perguntas sugeridas. Na versão final, a resposta vem dos dados do KLX Learning Hub.'}</div>`);
+ $('#ai .body').scrollTop=1e6;
+}
+function suggest(){
+ $('#chat').innerHTML=`<div class="msg bot">Olá, ${esc(USERS[role].n.split(' ')[0])}. Posso responder sobre formações, prazos, aprovações e regras.</div>`;
+ $('#sugg').innerHTML=SUG[role].map(s=>`<button type="button" data-q="${esc(s)}">${esc(s)}</button>`).join('');
+}
+$('#sugg').addEventListener('click',e=>{const q=e.target.dataset.q;if(q)say(q)});
+$('#askF').addEventListener('submit',e=>{e.preventDefault();const v=$('#askI').value.trim();if(v){say(v);$('#askI').value=''}});
+$('#aiOpen').addEventListener('click',()=>{openP('ai');$('#askI').focus()});
+
+// ---- events ----
+$('#main').addEventListener('input',e=>{if(e.target.id==='q'){catF.q=e.target.value;const p=e.target.selectionStart;render();const q=$('#q');q.focus();q.setSelectionRange(p,p)}});
+$('#main').addEventListener('change',e=>{
+ const t=e.target;
+ if(t.dataset.cf){catF[t.dataset.cf][t.checked?'add':'delete'](t.value);render()}
+ if(t.id==='paid'){catF.paid=t.checked;render()}
+ if(t.dataset.who){wiz.who[t.checked?'add':'delete'](t.dataset.who);render()}
+ if(t.id==='wc')wiz.course=+t.value;if(t.id==='wt')wiz.type=t.value;if(t.id==='wd')wiz.due=t.value;
+ if(t.dataset.rule)RULES[t.dataset.rule][2]=+t.value;
+});
+$('#main').addEventListener('keydown',e=>{if(e.key==='Enter'){const r=e.target.closest('tr[data-appr],tr[data-team]');if(r)r.click()}});
+$('#main').addEventListener('click',e=>{
+ const t=e.target.closest('button,tr.click,a');if(!t)return;const d=t.dataset;
+ if(d.go){go(d.go);return}
+ if(d.ask){openP('ai');say(d.ask);return}
+ if(d.rec){const r=RECS.find(x=>x.id===d.rec);RECS=RECS.filter(x=>x!==r);if(d.acc){MY.push({id:'A'+Date.now(),t:r.t,p:r.p,h:r.h,due:'10/01/2027',type:'Recomendado',s:'g',prog:0});toast('Adicionado às suas formações.')}else toast('Recomendação recusada.');log('Adriana Esteves',d.acc?'Aceitou recomendação':'Recusou recomendação',r.t,'');render();return}
+ if(d.openCourse){toast('Abre o curso no fornecedor (link externo na versão final).');return}
+ if(d.enrol){const c=CAT[+d.enrol];
+  if(!c.cost){MY.push({id:'A'+Date.now(),t:c.t,p:c.p,h:c.h,due:'—',type:'Voluntário',s:'g',prog:0});log('Adriana Esteves','Inscreveu-se',c.t,'Gratuito');toast('Inscrição feita. Aparece em "O meu painel".');return}
+  modal(`<h2>Pedir aprovação</h2><p class="note">${esc(c.t)} · ${c.p} · ${c.cost} €</p><div class="f"><label for="ju">Justificação</label><textarea id="ju" rows="3" placeholder="Porque precisa desta formação?"></textarea></div>${flow(0)}<div class="row" style="justify-content:flex-end"><button class="btn" data-m="x">Cancelar</button><button class="btn p" id="sendReq" data-c="${c.i}">Enviar pedido</button></div>`);return}
+ if(d.bulk){const c=CAT[+d.bulk];modal(`<h2>Atribuir em massa</h2><p class="note">${esc(c.t)}</p><div class="f"><label for="bb">Business Unit</label><select id="bb">${BU.map(b=>`<option>${b.n} (${b.hc})</option>`).join('')}</select></div><div class="f2"><div class="f"><label for="bt">Tipo</label><select id="bt"><option>Obrigatório</option><option>Recomendação</option></select></div><div class="f"><label for="bd">Prazo</label><input id="bd" type="date" value="2027-01-31"></div></div><div class="row" style="justify-content:flex-end"><button class="btn" data-m="x">Cancelar</button><button class="btn p" id="doBulk" data-c="${c.i}">Atribuir</button></div>`);return}
+ if(d.tf){tf=d.tf;render();return}
+ if(d.rem){const m=TEAM.find(x=>x.n===d.rem);m.rem=true;log('Adriana Ramos','Enviou lembrete',m.n,'Formação '+B[m.s].toLowerCase());toast('Lembrete enviado a '+m.n+'.');render();return}
+ if(t.id==='remAll'){const L=TEAM.filter(x=>x.s==='r'&&!x.rem);L.forEach(x=>x.rem=true);log('Adriana Ramos','Enviou lembretes em massa',L.length+' pessoas','Em atraso');toast(L.length?'Lembrete enviado a '+L.length+' pessoas em atraso.':'Já foram todos lembrados.');render();return}
+ if(t.id==='remTeam'){log(USERS[role].n,'Enviou lembretes em massa',drill.team,'Em atraso');toast('Lembretes enviados à equipa '+drill.team+'.');return}
+ if(t.id==='wn'){if(wiz.s===1&&!wiz.who.size){toast('Escolha pelo menos uma pessoa.');return}if(wiz.s<3){wiz.s++;render();return}log('Adriana Ramos',wiz.type==='Obrigatório'?'Atribuiu formação':'Recomendou formação',wiz.who.size+' pessoas',CAT[wiz.course].t);toast((wiz.type==='Obrigatório'?'Atribuído':'Recomendado')+' a '+wiz.who.size+' pessoas.');wiz.s=1;render();return}
+ if(t.id==='wb'){wiz.s--;render();return}
+ if(t.id==='wr'){wiz.rem=!wiz.rem;t.setAttribute('aria-pressed',wiz.rem);return}
+ if(t.matches('tr[data-appr]')){openAppr(d.appr);return}
+ if(d.bu!==undefined){drill={bu:d.bu||null,team:null};render();return}
+ if(d.team){drill.team=d.team;render();return}
+ if(d.imp){impSel=+d.imp;impStep=3;render();return}
+ if(t.id==='newImp'){modal(`<h2>Nova importação</h2><div class="steps"><div class="on">1. Carregar</div><div>2. Mapear colunas</div><div>3. Rever</div></div><div class="f"><label for="it">Tipo de ficheiro</label><select id="it">${FILES.map((f,i)=>`<option value="${i}">${esc(f.k)}</option>`).join('')}</select></div><div class="drop"><label for="ifile"><b>Arraste o ficheiro ou escolha-o</b></label><br><input id="ifile" type="file" accept=".csv,.xlsx" style="margin-top:8px"></div><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" data-m="x">Cancelar</button><button class="btn p" id="doImp">Validar ficheiro</button></div>`);return}
+ if(t.id==='expErr'){navigator.clipboard?.writeText(ERR.map(e=>e.join(';')).join('\n')).then(()=>toast('Lista de erros copiada.'),()=>toast('Não foi possível copiar.'));return}
+ if(t.id==='confImp'){const f=FILES[impSel];log('Pedro Almeida Luar','Importou ficheiro',f.k,f.ok+' linhas válidas, '+f.e+' erros');toast(f.ok.toLocaleString('pt-PT')+' linhas importadas. Erros ficam no registo.');return}
+ if(t.id==='genIfcam'){ifcamGen=true;log('Pedro Almeida Luar','Gerou diretório IFCAM','Ficheiro de fluxo','9 movimentos');toast('Ficheiro gerado com 9 movimentos.');render();return}
+ if(t.id==='copyRep'){navigator.clipboard?.writeText(MOVES.map(m=>m.slice(0,3).join(';')).join('\n')).then(()=>toast('Relatório copiado.'),()=>toast('Não foi possível copiar.'));return}
+ if(d.val){log('Pedro Almeida Luar',d.rej?'Rejeitou certificação':'Validou certificação',d.val,'Synthetic Professional Certificate');t.closest('tr').remove();toast((d.rej?'Rejeitada':'Validada')+': '+d.val+'.');return}
+ if(d.tog){const x=TOG[+d.tog];x[2]=!x[2];t.setAttribute('aria-pressed',x[2]);return}
+ if(t.id==='saveRules'){log('Pedro Almeida Luar','Alterou regras','Regras de compliance',RULES.map(r=>r[0]+': '+r[2]).join(', '));toast('Regras guardadas e registadas na auditoria.');return}
+ if(t.id==='copyAudit'){navigator.clipboard?.writeText(AUDIT.map(a=>a.join(';')).join('\n')).then(()=>toast('CSV copiado.'),()=>toast('Não foi possível copiar.'));return}
+ if(t.id==='addCert'){modal(`<h2>Registar certificação</h2><div class="f"><label for="cn">Nome</label><input id="cn" type="text" placeholder="Ex.: AWS Certified Cloud Practitioner"></div><div class="f"><label for="ci">Emissor</label><input id="ci" type="text"></div><div class="f2"><div class="f"><label for="co">Obtida em</label><input id="co" type="date"></div><div class="f"><label for="ce">Expira em</label><input id="ce" type="date"></div></div><div class="f"><label for="cf">Evidência (PDF ou imagem)</label><input id="cf" type="file" accept=".pdf,.png,.jpg"></div><p class="note">Será avisado 60 dias antes de expirar. A equipa de Formação valida o registo.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-m="x">Cancelar</button><button class="btn p" id="saveCert">Registar</button></div>`);return}
+});
+$('#modalB').addEventListener('click',e=>{
+ const t=e.target;
+ if(t.id==='sendReq'){const c=CAT[+t.dataset.c];MYREQ.unshift({t:c.t,p:c.p,cost:c.cost,date:REF,step:1});APPR.push({id:'R'+(101+MYREQ.length),who:'Adriana Esteves',team:'FBI - BUS',c:c.t,p:c.p,cost:c.cost,date:REF,just:$('#ju').value||'—',step:1});log('Adriana Esteves','Pediu curso pago',c.t,c.cost+' €');closeM();toast('Pedido enviado à sua gestora.');go('e-req')}
+ if(t.id==='saveCert'){const n=$('#cn').value.trim();if(!n){$('#cn').focus();return}const ex=$('#ce').value;MYCERT.push({n,iss:$('#ci').value||'—',exp:ex?ex.split('-').reverse().join('/'):'—',st:'Pendente de validação'});log('Adriana Esteves','Registou certificação',n,'');closeM();toast('Certificação registada. Aguarda validação.');render()}
+ if(t.id==='doBulk'){const c=CAT[+t.dataset.c];log('Pedro Almeida Luar','Atribuição em massa',$('#bb').value,c.t);closeM();toast('Atribuído a '+$('#bb').value+'.')}
+ if(t.id==='doImp'){impSel=+$('#it').value;impStep=3;closeM();toast('Ficheiro validado. Reveja o diagnóstico.');go('t-imp')}
+});
+
+suggest();render();
+}
+</script>
+</body>
+</html>
