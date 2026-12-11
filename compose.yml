@@ -39,6 +39,19 @@ services:
       - source: db_password
         target: DB_PASSWORD
 
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # Embutido no build pelo Vite. Vazio = modo demo (sem chamar a API).
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
+    container_name: ai-learning-hub-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "80:80"
+
 secrets:
   db_url:
     environment: DB_URL
