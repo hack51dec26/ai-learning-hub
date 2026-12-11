@@ -8,4 +8,30 @@ spring:
   jpa:
     open-in-view: false
     hibernate:
-      ddl-auto: none        # o esquema vem do schema.sql (raiz do repositório), não do Hibernate
+      ddl-auto: validate    # o esquema é do Flyway; o Hibernate só confere os mapeamentos
+  flyway:
+    # Um diretório por módulo. As versões são globais: V1 shared, V2-V8 módulos, V9 FKs entre módulos, V101+ cargas de dados.
+    # Para NÃO carregar dados fake/iniciais (ex.: produção), retire os diretórios db/seed/* desta lista.
+    locations:
+      - classpath:db/migration/shared
+      - classpath:db/migration/people
+      - classpath:db/migration/catalog
+      - classpath:db/migration/core
+      - classpath:db/migration/training
+      - classpath:db/migration/activity
+      - classpath:db/migration/learningpath
+      - classpath:db/migration/ifcam
+      - classpath:db/migration/integration
+      - classpath:db/seed/people
+      - classpath:db/seed/catalog
+      - classpath:db/seed/core
+      - classpath:db/seed/training
+      - classpath:db/seed/activity
+      - classpath:db/seed/learningpath
+      - classpath:db/seed/ifcam
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,flyway

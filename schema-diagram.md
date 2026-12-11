@@ -1,6 +1,6 @@
 # Esquema do banco — diagramas Mermaid
 
-Alinhado com schema.sql (inclui as correções C1–C5). Cole cada bloco em https://mermaid.live ou num Markdown com suporte a Mermaid.
+Alinhado com as migrações Flyway (`backend/src/main/resources/db/migration`), incluindo as correções C1–C5. Cole cada bloco em https://mermaid.live ou num Markdown com suporte a Mermaid.
 
 ## Visão geral
 
