@@ -184,6 +184,7 @@ data/                    20 source datasets (pseudonymised, NOT anonymous — ke
 schema-diagram.html      interactive diagram of the klx schema
 schema-diagram.md        schema diagram (Mermaid / markdown)
 schema-overview.png      overview image of the schema
+prototype/v1/index.html  clickable v1 UI prototype (see §8)
 agent.md                 this file
 ```
 
@@ -210,9 +211,10 @@ All `example.invalid` addresses and `evidence://` references are fictitious.
 
 ## 8. UI direction
 
-References (Claude artifacts owned by the project; they may require the owner's login):
-- **v1 prototype**: https://claude.ai/artifact/467yvRXS8TN3FnQT3y3VjC
-- **Mobbin pattern references**: https://claude.ai/artifact/8LDHRmaHcxbo66X1XcXpfx
+References:
+- **v1 prototype (in this repo)**: [`prototype/v1/index.html`](prototype/v1/index.html). A single self-contained HTML file (UI in Portuguese, fake data). Open it in a browser and use the "Ver como (demo)" selector to switch roles. Read it for layout, navigation per role, colours (dark green sidebar `#00463c`, lime `#e6f5c8`, coral `#ff6f59`), components and copy. The data and AI answers in it are illustrative placeholders, **not** correct results: real values must come from the database/API and the rules in §4.
+- Online copy of the prototype: https://claude.ai/artifact/467yvRXS8TN3FnQT3y3VjC (requires the owner's login)
+- **Mobbin pattern references**: https://claude.ai/artifact/8LDHRmaHcxbo66X1XcXpfx (requires the owner's login; the patterns are summarised below)
 
 Patterns to follow:
 1. **Role switcher** in the app shell (top bar), showing the current role and demo person. Switching reloads the whole scope; nothing leaks between roles.
