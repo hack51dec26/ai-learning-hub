@@ -147,6 +147,20 @@ Fase 6 (todos só TRAINING):
 | `GET /api/ifcam/runs/{id}/change-report.csv` | `ExternalId,Action,Field,Before,After` (BOM, `,`, CRLF) |
 | `GET /api/ifcam/runs/{id}/changes?action&externalId&field`, `/quarantine`, `GET /api/ifcam/columns` | consulta paginada/filtrável, quarentena e contrato de colunas |
 
+Fase 7:
+
+| Endpoint | Role | Função |
+|---|---|---|
+| `GET /api/dashboard/me`, `/employees/{id}` | a própria sessão / escopo | obrigações, recomendações, certificações, acessos, pedidos e histórico |
+| `GET /api/dashboard/team?windowDays` | MANAGER | estado da equipa, taxas, em atraso e a vencer; o lembrete é `POST /api/assignments/reminders` |
+| `GET /api/dashboard/company?businessUnit&internal` | TRAINING | empresa, internos/externos, população e reconciliação das BU |
+| `GET /api/kpis?from&to&businessUnit&internal&employeeId` | TRAINING (empresa), MANAGER (equipa) | os 10 KPIs do FD 3.7, cobertura e diagnósticos |
+| `GET /api/kpis/trace?kpi=…` | TRAINING, MANAGER | registos do numerador e do denominador de um KPI |
+| `GET /api/exports/compliance.csv`, `/learning.csv` | escopo da sessão | exportações sem dados pessoais, auditadas |
+| `GET /api/audit?actorEmployeeId&entityType&entityId&action&importBatchId&from&to` | TRAINING | trilho de auditoria filtrável |
+| `GET /api/audit/me` | qualquer | o histórico das próprias ações |
+| `GET /api/ifcam/trace?externalId&field&runId` | TRAINING | campo IFCAM → anterior → RH → movimento → exportado |
+
 Exemplo (IFCAM): `curl -H 'X-Session-Email: pedro.almeida.luar.00030@example.invalid' -H 'X-Session-Role: TRAINING' -F 'file=@data/20261118_Extract_IFCAM - Copia.csv' localhost:8080/api/imports/ifcam`.
 Depois de importar, `scripts/baseline.sh restore` repõe o estado inicial.
 

@@ -70,8 +70,14 @@ public class ComplianceQueryService {
 
     @Transactional(readOnly = true)
     public Summary company(String businessUnit, Boolean internal) {
-        Evaluation ev = engine.evaluate(p -> (businessUnit == null || businessUnit.equalsIgnoreCase(p.businessUnit() == null ? "Unknown" : p.businessUnit()))
+        return scoped(p -> (businessUnit == null || businessUnit.equalsIgnoreCase(p.businessUnit() == null ? "Unknown" : p.businessUnit()))
                 && (internal == null || internal == p.internal()));
+    }
+
+    /** Mesmo cálculo para qualquer subconjunto da população ativa (painéis e KPIs reutilizam-no: um só motor). */
+    @Transactional(readOnly = true)
+    public Summary scoped(java.util.function.Predicate<com.klx.learninghub.people.service.ActivePopulationService.PersonFact> filter) {
+        Evaluation ev = engine.evaluate(filter);
         Map<String, RatesView> byBu = new LinkedHashMap<>();
         ComplianceReports.byBusinessUnit(ev.employees(), ev.params()).forEach((bu, r) -> byBu.put(bu, view(r)));
         return new Summary(ev.referenceDate(), ev.employees().size(), ComplianceReports.counts(ev.employees()), view(ComplianceReports.rates(ev.employees(), ev.params())), byBu);
@@ -94,14 +100,66 @@ public class ComplianceQueryService {
         return new TeamView(ev.referenceDate(), reports.size(), ComplianceReports.counts(ev.employees()), view(ComplianceReports.rates(ev.employees(), ev.params())), upcoming, risk);
     }
 
+    // ---- prazos da equipa ----
+
+    public record DeadlineLine(Long employeeId, String fullName, String courseId, String certificationId, String title, LocalDate targetDate,
+                               Long daysToTarget, ComplianceStatus compliance) {
+    }
+
+    public record TeamDeadlines(LocalDate referenceDate, int windowDays, List<DeadlineLine> overdue, List<DeadlineLine> upcoming) {
+    }
+
+    /** Obrigações em atraso e a vencer nos próximos {@code windowDays} dias dos subordinados diretos (sem os já concluídos). */
+    @Transactional(readOnly = true)
+    public TeamDeadlines teamDeadlines(Session manager, int windowDays) {
+        Set<Long> reports = hierarchy.directReportIds(manager.employeeId());
+        Evaluation ev = engine.evaluate(p -> reports.contains(p.employeeId()));
+        LocalDate ref = ev.referenceDate();
+        List<DeadlineLine> overdue = new java.util.ArrayList<>();
+        List<DeadlineLine> upcoming = new java.util.ArrayList<>();
+        for (EmployeeResult e : ev.employees()) {
+            for (Obligation o : e.obligations()) {
+                if (o.targetDate() == null || (!o.isCertification() && o.trainingStatus() == TrainingStatus.COMPLETED)) {
+                    continue;
+                }
+                DeadlineLine d = new DeadlineLine(e.person().employeeId(), e.person().fullName(), o.courseId(), o.certificationId(), o.title(),
+                        o.targetDate(), o.daysToTarget(), o.compliance());
+                if (o.compliance() == ComplianceStatus.NON_COMPLIANT) {
+                    overdue.add(d);
+                } else if (!o.targetDate().isBefore(ref) && !o.targetDate().isAfter(ref.plusDays(Math.max(windowDays, 0)))) {
+                    upcoming.add(d);
+                }
+            }
+        }
+        Comparator<DeadlineLine> byDate = Comparator.comparing(DeadlineLine::targetDate).thenComparing(DeadlineLine::fullName);
+        overdue.sort(byDate);
+        upcoming.sort(byDate);
+        return new TeamDeadlines(ref, Math.max(windowDays, 0), overdue, upcoming);
+    }
+
+    /** Estados por pessoa de um escopo, sem paginar (exportações e rastreio de KPI). */
+    @Transactional(readOnly = true)
+    public List<EmployeeLine> lines(Session s, EmployeeStatus status, String businessUnit, Boolean internal) {
+        return employees(s, status, businessUnit, internal, 0, Integer.MAX_VALUE / 2, true).items();
+    }
+
     // ---- listas e detalhe ----
 
     @Transactional(readOnly = true)
     public Page<EmployeeLine> employees(Session s, EmployeeStatus status, String businessUnit, Boolean internal, int page, int size) {
+        return employees(s, status, businessUnit, internal, page, size, false);
+    }
+
+    private Page<EmployeeLine> employees(Session s, EmployeeStatus status, String businessUnit, Boolean internal, int page, int size, boolean ownAllowed) {
         Set<Long> scope = switch (s.role()) {
             case TRAINING -> null;
             case MANAGER -> hierarchy.directReportIds(s.employeeId());
-            default -> throw new ApiException.Forbidden("O role " + s.role() + " não lista conformidade de pessoas.");
+            default -> {
+                if (!ownAllowed || s.role() == com.klx.learninghub.shared.domain.AppRole.FINANCE) {
+                    throw new ApiException.Forbidden("O role " + s.role() + " não lista conformidade de pessoas.");
+                }
+                yield Set.of(s.employeeId());
+            }
         };
         Evaluation ev = engine.evaluate(p -> scope == null || scope.contains(p.employeeId()));
         List<EmployeeLine> all = ev.employees().stream()
@@ -111,9 +169,9 @@ public class ComplianceQueryService {
                 .map(e -> line(e, ev.referenceDate()))
                 .sorted(Comparator.comparing(EmployeeLine::status).reversed().thenComparing(EmployeeLine::fullName).thenComparing(EmployeeLine::employeeId))
                 .toList();
-        int sz = Math.min(Math.max(size, 1), 200);
-        int from = Math.min(Math.max(page, 0) * sz, all.size());
-        return new Page<>(all.subList(from, Math.min(from + sz, all.size())), Math.max(page, 0), sz, all.size());
+        int sz = ownAllowed ? Integer.MAX_VALUE / 2 : Math.min(Math.max(size, 1), 200);
+        int from = ownAllowed ? 0 : Math.min(Math.max(page, 0) * sz, all.size());
+        return new Page<>(all.subList(from, (int) Math.min((long) from + sz, all.size())), Math.max(page, 0), sz, all.size());
     }
 
     @Transactional(readOnly = true)

@@ -7,6 +7,7 @@ import com.klx.learninghub.shared.domain.AppRole;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -34,6 +35,7 @@ public class NotificationService {
 
     private final JdbcTemplate jdbc;
     private final org.springframework.context.ApplicationEventPublisher events;
+    private final AuditService audit;
 
     /** Cria a notificação se a chave ainda não existe. Devolve se foi criada (falso = evento já processado). */
     @Transactional
@@ -51,6 +53,14 @@ public class NotificationService {
         if (created.isEmpty()) {
             return false;   // evento já processado: nada a publicar
         }
+        Map<String, Object> details = new java.util.LinkedHashMap<>();
+        details.put("type", type.name());
+        details.put("recipientEmployeeId", recipientEmployeeId);
+        details.put("recipientRole", recipientRole.name());
+        details.put("entityType", entityType);
+        details.put("entityId", entityId);
+        details.put("dedupKey", dedupKey);
+        audit.record("NOTIFICATION_CREATED", "notification", String.valueOf(created.get(0)), null, null, details);   // FD 2.14: notificações ficam no trilho
         events.publishEvent(new NotificationCreated(view(created.get(0))));
         return true;
     }

@@ -191,10 +191,21 @@ a validação de uma certificação paga espera pela aprovação completa do ped
 - Gestor: o do RH se estiver ativo e no diretório final; senão PRM da BU; 1 pessoa fica sem gestor (exceção `MANAGER_UNAVAILABLE`, o próprio PRM).
 > O FD diz que os resultados esperados são privados: construímos os nossos a partir das regras e **documentamos as premissas**.
 
-### Fase 7 — Dashboards, KPIs e auditoria (AT07, AT13, AT14)
+### Fase 7 — Dashboards, KPIs e auditoria (AT07, AT13, AT14) ✅ concluída
 - **Pessoas/Manager (AT07):** employee vê o próprio; manager só subordinados diretos (negar não-subordinado); Training vê empresa/BU/internos-externos/pessoa; lembrete ao subordinado em risco (auditado); numeradores reconciliam com os totais por BU.
 - **Executivo (AT13):** os 10 KPIs do FD 3.7 (pedidos, implementados, taxa, estados, horas totais/médias, cursos distintos, participações, compliance, compliance por BU) com a regra de data de atividade e filtros; `N/A` em zero; cobertura em falta rotulada, sem inventar tendências.
 - **Auditoria (AT14):** consulta por entidade/ator/lote, rastreio de um campo IFCAM até anterior/RH/movimento, rastreio de KPI até numerador/denominador, exportações restritas ao escopo do utilizador e sem dados pessoais desnecessários.
+
+**Entregue:** módulo `analytics` — `DashboardService` (compõe os serviços existentes, sem regras novas: `GET /api/dashboard/me`, `/employees/{id}`, `/team`, `/company`), `KpiService` (`GET /api/kpis` e `/api/kpis/trace`, um só conjunto de dados alimenta o indicador e o rastreio), `ExportService` (`GET /api/exports/compliance.csv` e `learning.csv`). Auditoria: `GET /api/audit` com filtros por ator, entidade, ação, lote e período; `GET /api/audit/me` (qualquer role); `GET /api/ifcam/trace` (campo → anterior → RH → movimento → exportado); as notificações passam a ser auditadas (`NOTIFICATION_CREATED`) e cada exportação também (`EXPORT_GENERATED`). 194 testes no total (17 novos); coleção Postman da Fase 7 (49 asserções).
+**Resultado real (referência 2026-12-10, intervalo por defeito 2026-01-01..2026-12-10):** 100 pedidos (40 aprovados, 20 implementados = 50,00%), 53 h observadas, 1246 pessoas ativas (média 0,0425 h), 43 cursos distintos, 190 participações; a soma das BU reproduz a empresa nas três taxas.
+**Decisões:**
+- Data de atividade = `learning_activity.activity_date`, resolvida na importação (último acesso → conclusão → início); registos sem data ficam fora do intervalo e contados em `diagnostics.undatedRecordsExcluded`; o nome do ficheiro nunca filtra.
+- Só contam pessoas ativas e identificadas; horas observadas, nunca as estimadas; registos sem horas são contados à parte (em falta ≠ zero); média = horas ÷ todas as pessoas ativas do escopo, incluindo quem não tem atividade; denominador zero → `N/A`.
+- Pedidos: contam-se por data de criação, em qualquer estado, de pessoas do escopo (mesmo que entretanto inativas); "implementado" = aprovado com atividade ligada por `RequestID` com progresso, conclusão ou horas positivas.
+- Estado da atividade no KPI "Training Status": Completed → Not Completed (fim da inscrição anterior à data de referência) → In Progress → Not Started.
+- TRAINING vê a empresa; MANAGER a equipa; EMPLOYEE e FINANCE não têm KPIs executivos (403). Exportações: Training empresa, Manager subordinados diretos, Employee só o próprio; só identificadores internos (sem nome nem email).
+- A cobertura por fornecedor é rotulada; não se inventam tendências anuais nem se reparte o mensal do Pluralsight.
+**Limites:** a vista do Manager no trilho de auditoria é só o próprio histórico (`/api/audit/me`); o painel não tem ainda o resumo por IA (Fase 8).
 
 ### Fase 8 — Assistente de IA (AT12) e insights (AT13)
 - Novo módulo `assistant`: **tool calling** sobre serviços já autorizados (compliance pessoal, direta, BU, IFCAM).
@@ -247,7 +258,7 @@ Com 1–2 pessoas, cortar pela ordem: IA avançada e exportações > dashboards 
 
 ## 8. Próximo passo imediato
 
-**Fase 7** (dashboards, KPIs e auditoria: AT07, AT13, AT14).
+**Fase 8** (assistente de IA e insights: AT12, AT10).
 
 ## 9. Ideias para o futuro (se houver tempo)
 

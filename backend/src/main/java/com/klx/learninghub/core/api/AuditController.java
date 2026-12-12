@@ -25,6 +25,7 @@ public class AuditController {
     private static final int MAX_PAGE_SIZE = 200;
 
     private final AuditService service;
+    private final com.klx.learninghub.core.security.CurrentSession currentSession;
 
     public record AuditEntryResponse(Long auditId, Instant occurredAt, Long actorEmployeeId, AppRole actorRole,
                                      String action, String entityType, String entityId, Long importBatchId,
@@ -38,14 +39,25 @@ public class AuditController {
         }
     }
 
-    @Operation(summary = "Consulta o trilho de auditoria (mais recentes primeiro)")
+    @Operation(summary = "Consulta o trilho de auditoria por entidade, ator, ação, lote de importação e período (mais recentes primeiro)")
     @GetMapping
-    public PageResponse<AuditEntryResponse> search(@RequestParam(required = false) String entityType,
-                                                   @RequestParam(required = false) String entityId,
-                                                   @RequestParam(required = false) String action,
-                                                   @RequestParam(defaultValue = "0") int page,
-                                                   @RequestParam(defaultValue = "50") int size) {
-        var pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE));
-        return PageResponse.from(service.search(entityType, entityId, action, pageable).map(AuditEntryResponse::from));
+    public PageResponse<AuditService.Row> search(@RequestParam(required = false) String entityType,
+                                                 @RequestParam(required = false) String entityId,
+                                                 @RequestParam(required = false) String action,
+                                                 @RequestParam(required = false) Long actorEmployeeId,
+                                                 @RequestParam(required = false) Long importBatchId,
+                                                 @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate from,
+                                                 @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate to,
+                                                 @RequestParam(defaultValue = "0") int page,
+                                                 @RequestParam(defaultValue = "50") int size) {
+        return service.query(new AuditService.Filter(actorEmployeeId, entityType, entityId, action, importBatchId, from, to), page, size);
+    }
+
+    @Operation(summary = "O histórico de auditoria das ações da própria sessão (qualquer role)")
+    @RequireRole({AppRole.TRAINING, AppRole.MANAGER, AppRole.EMPLOYEE, AppRole.FINANCE})
+    @GetMapping("/me")
+    public PageResponse<AuditService.Row> mine(@RequestParam(required = false) String action, @RequestParam(defaultValue = "0") int page,
+                                               @RequestParam(defaultValue = "50") int size) {
+        return service.query(new AuditService.Filter(currentSession.require().employeeId(), null, null, action, null, null, null), page, size);
     }
 }

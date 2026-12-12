@@ -29,6 +29,7 @@ public class IfcamController {
     private static final MediaType CSV = MediaType.parseMediaType("text/csv; charset=UTF-8");
 
     private final IfcamSyncService sync;
+    private final com.klx.learninghub.ifcam.service.IfcamTraceService trace;
     private final CurrentSession currentSession;
 
     @Operation(summary = "Sincronização completa: aplica os movimentos elegíveis (uma vez cada), reconcilia com o diretório anterior e guarda a execução")
@@ -72,6 +73,12 @@ public class IfcamController {
     @GetMapping("/runs/{runId}/quarantine")
     public List<Map<String, Object>> quarantine(@PathVariable Long runId) {
         return sync.quarantine(runId);
+    }
+
+    @Operation(summary = "Rastreio de um campo (AT14): valor anterior, RH atual, movimento de origem e valor exportado")
+    @GetMapping("/trace")
+    public Map<String, Object> trace(@RequestParam String externalId, @RequestParam String field, @RequestParam(required = false) Long runId) {
+        return trace.trace(externalId, field, runId);
     }
 
     @Operation(summary = "As 28 colunas do contrato, por ordem")

@@ -1112,6 +1112,112 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Progress"
+  /api/kpis:
+    get:
+      tags:
+      - "KPIs executivos e exportações (AT13, AT14)"
+      summary: "Os 10 KPIs obrigatórios (FD 3.7) com filtros de intervalo, BU, interno/externo\
+        \ e pessoa; TRAINING: empresa; MANAGER: equipa"
+      operationId: kpis
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: businessUnit
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: internal
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: employeeId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Kpis"
+  /api/kpis/trace:
+    get:
+      tags:
+      - "KPIs executivos e exportações (AT13, AT14)"
+      summary: Rastreio de um KPI até aos registos do numerador e do denominador (mesmos
+        filtros do KPI)
+      operationId: trace
+      parameters:
+      - name: kpi
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: businessUnit
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: internal
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: employeeId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 100
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
   /api/imports:
     get:
       tags:
@@ -1213,6 +1319,38 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/PageResponseDiagnosticResponse"
+  /api/ifcam/trace:
+    get:
+      tags:
+      - Diretório IFCAM (AT03)
+      summary: "Rastreio de um campo (AT14): valor anterior, RH atual, movimento de\
+        \ origem e valor exportado"
+      operationId: trace_1
+      parameters:
+      - name: externalId
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: field
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: runId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
   /api/ifcam/runs:
     get:
       tags:
@@ -1383,6 +1521,152 @@ paths:
                 items:
                   type: object
                   additionalProperties: {}
+  /api/exports/learning.csv:
+    get:
+      tags:
+      - "KPIs executivos e exportações (AT13, AT14)"
+      summary: "Exportação de atividade de aprendizagem no escopo e intervalo da sessã\
+        o, sem nome nem email (auditada)"
+      operationId: learning
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: businessUnit
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: internal
+        in: query
+        required: false
+        schema:
+          type: boolean
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+  /api/exports/compliance.csv:
+    get:
+      tags:
+      - "KPIs executivos e exportações (AT13, AT14)"
+      summary: "Exportação de conformidade no escopo da sessão, sem nome nem email\
+        \ (auditada)"
+      operationId: compliance
+      parameters:
+      - name: businessUnit
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: internal
+        in: query
+        required: false
+        schema:
+          type: boolean
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+  /api/dashboard/team:
+    get:
+      tags:
+      - Painéis de pessoas (AT07)
+      summary: "Painel da equipa: estado, três taxas, em atraso e a vencer. A açã\
+        o de lembrete é POST /api/assignments/reminders"
+      operationId: team
+      parameters:
+      - name: windowDays
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 30
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TeamDashboard"
+  /api/dashboard/me:
+    get:
+      tags:
+      - Painéis de pessoas (AT07)
+      summary: "O painel da própria sessão: obrigações, recomendações, certificaçõ\
+        es, acessos, pedidos e histórico"
+      operationId: me_1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/EmployeeDashboard"
+  /api/dashboard/employees/{employeeId}:
+    get:
+      tags:
+      - Painéis de pessoas (AT07)
+      summary: "Painel de um colaborador. TRAINING: qualquer; MANAGER: subordinados\
+        \ diretos (outros: 403); os restantes: só o próprio"
+      operationId: employee
+      parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/EmployeeDashboard"
+  /api/dashboard/company:
+    get:
+      tags:
+      - Painéis de pessoas (AT07)
+      summary: "Painel da empresa: por BU, internos/externos e reconciliação (soma\
+        \ das BU = empresa)"
+      operationId: company
+      parameters:
+      - name: businessUnit
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: internal
+        in: query
+        required: false
+        schema:
+          type: boolean
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CompanyDashboard"
   /api/config:
     get:
       tags:
@@ -1427,7 +1711,7 @@ paths:
       - "Conformidade (AT04, AT05)"
       summary: "Painel da equipa do manager: contagens, três taxas, prazos a vencer\
         \ e pessoas em risco (MANAGER)"
-      operationId: team
+      operationId: team_1
       responses:
         "200":
           description: OK
@@ -1466,7 +1750,7 @@ paths:
       - "Conformidade (AT04, AT05)"
       summary: "Conformidade da própria sessão: estado, elegibilidade e obrigações\
         \ (qualquer role)"
-      operationId: me_1
+      operationId: me_2
       responses:
         "200":
           description: OK
@@ -1530,7 +1814,7 @@ paths:
       - "Conformidade (AT04, AT05)"
       summary: "Conformidade de um colaborador. TRAINING: qualquer; MANAGER: subordinados\
         \ diretos; os restantes: só o próprio"
-      operationId: employee
+      operationId: employee_1
       parameters:
       - name: employeeId
         in: path
@@ -1622,7 +1906,8 @@ paths:
     get:
       tags:
       - Auditoria (AT14)
-      summary: Consulta o trilho de auditoria (mais recentes primeiro)
+      summary: "Consulta o trilho de auditoria por entidade, ator, ação, lote de importaç\
+        ão e período (mais recentes primeiro)"
       operationId: search_4
       parameters:
       - name: entityType
@@ -1635,6 +1920,63 @@ paths:
         required: false
         schema:
           type: string
+      - name: action
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: actorEmployeeId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: importBatchId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageResponseRow"
+  /api/audit/me:
+    get:
+      tags:
+      - Auditoria (AT14)
+      summary: O histórico de auditoria das ações da própria sessão (qualquer role)
+      operationId: mine_4
+      parameters:
       - name: action
         in: query
         required: false
@@ -1660,7 +2002,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/PageResponseAuditEntryResponse"
+                $ref: "#/components/schemas/PageResponseRow"
   /api/assignments/{assignmentId}:
     get:
       tags:
@@ -1685,7 +2027,7 @@ paths:
       tags:
       - Atribuições (AT01)
       summary: "As minhas atribuições, recomendações e inscrições (histórico completo)"
-      operationId: mine_4
+      operationId: mine_5
       parameters:
       - name: type
         in: query
@@ -2663,6 +3005,181 @@ components:
           type: array
           items:
             type: string
+    Average:
+      type: object
+      properties:
+        value:
+          type: number
+        display:
+          type: string
+        employees:
+          type: integer
+          format: int64
+    Coverage:
+      type: object
+      properties:
+        provider:
+          type: string
+        records:
+          type: integer
+          format: int64
+        firstActivity:
+          type: string
+          format: date
+        lastActivity:
+          type: string
+          format: date
+        undated:
+          type: integer
+          format: int64
+        periods:
+          type: array
+          items:
+            type: string
+        coversInterval:
+          type: boolean
+        note:
+          type: string
+    Hours:
+      type: object
+      properties:
+        total:
+          type: number
+        recordsWithHours:
+          type: integer
+          format: int64
+        recordsMissingHours:
+          type: integer
+          format: int64
+        note:
+          type: string
+    Kpis:
+      type: object
+      properties:
+        referenceDate:
+          type: string
+          format: date
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        scope:
+          type: string
+        activePeople:
+          type: integer
+          format: int64
+        trainingRequests:
+          type: integer
+          format: int64
+        approvedRequests:
+          type: integer
+          format: int64
+        implementedTrainings:
+          type: integer
+          format: int64
+        implementationRate:
+          $ref: "#/components/schemas/Rate"
+        trainingStatus:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        totalTrainingHours:
+          $ref: "#/components/schemas/Hours"
+        averageTrainingHours:
+          $ref: "#/components/schemas/Average"
+        distinctCourses:
+          type: integer
+          format: int64
+        individualParticipations:
+          type: integer
+          format: int64
+        compliance:
+          $ref: "#/components/schemas/Summary"
+        coverage:
+          type: array
+          items:
+            $ref: "#/components/schemas/Coverage"
+        diagnostics:
+          type: object
+          additionalProperties: {}
+    Rate:
+      type: object
+      properties:
+        numerator:
+          type: integer
+          format: int64
+        denominator:
+          type: integer
+          format: int64
+        percent:
+          type: number
+          format: double
+        display:
+          type: string
+    RateView:
+      type: object
+      properties:
+        numerator:
+          type: integer
+          format: int64
+        denominator:
+          type: integer
+          format: int64
+        percent:
+          type: number
+          format: double
+        display:
+          type: string
+    RatesView:
+      type: object
+      properties:
+        obligation:
+          $ref: "#/components/schemas/RateView"
+        training:
+          $ref: "#/components/schemas/RateView"
+        employee:
+          $ref: "#/components/schemas/RateView"
+    StatusCounts:
+      type: object
+      properties:
+        compliant:
+          type: integer
+          format: int64
+        atRisk:
+          type: integer
+          format: int64
+        nonCompliant:
+          type: integer
+          format: int64
+        unresolved:
+          type: integer
+          format: int64
+        notApplicable:
+          type: integer
+          format: int64
+        total:
+          type: integer
+          format: int64
+    Summary:
+      type: object
+      properties:
+        referenceDate:
+          type: string
+          format: date
+        activePeople:
+          type: integer
+          format: int32
+        employees:
+          $ref: "#/components/schemas/StatusCounts"
+        rates:
+          $ref: "#/components/schemas/RatesView"
+        byBusinessUnit:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/RatesView"
     BatchResponse:
       type: object
       properties:
@@ -2765,35 +3282,32 @@ components:
         totalPages:
           type: integer
           format: int32
-    CourseLine:
+    DeadlineLine:
       type: object
       properties:
+        employeeId:
+          type: integer
+          format: int64
+        fullName:
+          type: string
         courseId:
+          type: string
+        certificationId:
           type: string
         title:
           type: string
-        rate:
-          $ref: "#/components/schemas/RateView"
-        overdue:
-          type: integer
-          format: int64
-        atRisk:
-          type: integer
-          format: int64
-    RateView:
-      type: object
-      properties:
-        numerator:
-          type: integer
-          format: int64
-        denominator:
-          type: integer
-          format: int64
-        percent:
-          type: number
-          format: double
-        display:
+        targetDate:
           type: string
+          format: date
+        daysToTarget:
+          type: integer
+          format: int64
+        compliance:
+          type: string
+          enum:
+          - COMPLIANT
+          - AT_RISK
+          - NON_COMPLIANT
     EmployeeLine:
       type: object
       properties:
@@ -2831,36 +3345,32 @@ components:
         nextDeadline:
           type: string
           format: date
-    RatesView:
+    TeamDashboard:
       type: object
       properties:
-        obligation:
-          $ref: "#/components/schemas/RateView"
-        training:
-          $ref: "#/components/schemas/RateView"
-        employee:
-          $ref: "#/components/schemas/RateView"
-    StatusCounts:
+        team:
+          $ref: "#/components/schemas/TeamView"
+        deadlines:
+          $ref: "#/components/schemas/TeamDeadlines"
+        reminderAction:
+          type: string
+    TeamDeadlines:
       type: object
       properties:
-        compliant:
+        referenceDate:
+          type: string
+          format: date
+        windowDays:
           type: integer
-          format: int64
-        atRisk:
-          type: integer
-          format: int64
-        nonCompliant:
-          type: integer
-          format: int64
-        unresolved:
-          type: integer
-          format: int64
-        notApplicable:
-          type: integer
-          format: int64
-        total:
-          type: integer
-          format: int64
+          format: int32
+        overdue:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeadlineLine"
+        upcoming:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeadlineLine"
     TeamView:
       type: object
       properties:
@@ -2881,23 +3391,85 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/EmployeeLine"
-    Summary:
+    ActivityView:
       type: object
       properties:
-        referenceDate:
+        activityId:
+          type: integer
+          format: int64
+        source:
+          type: string
+        employeeId:
+          type: integer
+          format: int64
+        identityStatus:
+          type: string
+        courseId:
+          type: string
+        contentName:
+          type: string
+        contentType:
+          type: string
+        progressPercent:
+          type: number
+        completed:
+          type: boolean
+        completedAt:
+          type: string
+          format: date-time
+        activityDate:
           type: string
           format: date
-        activePeople:
+        observedHours:
+          type: number
+        estimatedHours:
+          type: number
+        periodLabel:
+          type: string
+        importBatchId:
+          type: integer
+          format: int64
+        sourceRow:
           type: integer
           format: int32
-        employees:
-          $ref: "#/components/schemas/StatusCounts"
-        rates:
-          $ref: "#/components/schemas/RatesView"
-        byBusinessUnit:
-          type: object
-          additionalProperties:
-            $ref: "#/components/schemas/RatesView"
+        rawEmail:
+          type: string
+    EmployeeDashboard:
+      type: object
+      properties:
+        compliance:
+          $ref: "#/components/schemas/EmployeeDetail"
+        obligations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Line"
+        recommendations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Line"
+        voluntary:
+          type: array
+          items:
+            $ref: "#/components/schemas/Line"
+        certifications:
+          type: array
+          items:
+            $ref: "#/components/schemas/View"
+        platformAccess:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProviderView"
+        requests:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequestView"
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityView"
+        historyTotal:
+          type: integer
+          format: int64
     EmployeeDetail:
       type: object
       properties:
@@ -2985,6 +3557,57 @@ components:
           format: int64
         certification:
           type: boolean
+    CompanyDashboard:
+      type: object
+      properties:
+        company:
+          $ref: "#/components/schemas/Summary"
+        internal:
+          $ref: "#/components/schemas/Summary"
+        external:
+          $ref: "#/components/schemas/Summary"
+        population:
+          $ref: "#/components/schemas/Population"
+        reconciliation:
+          type: array
+          items:
+            $ref: "#/components/schemas/Reconciliation"
+        reconciled:
+          type: boolean
+    Reconciliation:
+      type: object
+      properties:
+        rate:
+          type: string
+        companyNumerator:
+          type: integer
+          format: int64
+        sumBuNumerator:
+          type: integer
+          format: int64
+        companyDenominator:
+          type: integer
+          format: int64
+        sumBuDenominator:
+          type: integer
+          format: int64
+        ok:
+          type: boolean
+    CourseLine:
+      type: object
+      properties:
+        courseId:
+          type: string
+        title:
+          type: string
+        rate:
+          $ref: "#/components/schemas/RateView"
+        overdue:
+          type: integer
+          format: int64
+        atRisk:
+          type: integer
+          format: int64
     PageEmployeeLine:
       type: object
       properties:
@@ -3020,7 +3643,26 @@ components:
         totalPages:
           type: integer
           format: int32
-    AuditEntryResponse:
+    PageResponseRow:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Row"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    Row:
       type: object
       properties:
         auditId:
@@ -3034,11 +3676,6 @@ components:
           format: int64
         actorRole:
           type: string
-          enum:
-          - EMPLOYEE
-          - MANAGER
-          - TRAINING
-          - FINANCE
         action:
           type: string
         entityType:
@@ -3051,77 +3688,9 @@ components:
         sourceRow:
           type: integer
           format: int32
-        before:
-          type: object
-          additionalProperties: {}
-        after:
-          type: object
-          additionalProperties: {}
-        details:
-          type: object
-          additionalProperties: {}
-    PageResponseAuditEntryResponse:
-      type: object
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/AuditEntryResponse"
-        page:
-          type: integer
-          format: int32
-        size:
-          type: integer
-          format: int32
-        totalElements:
-          type: integer
-          format: int64
-        totalPages:
-          type: integer
-          format: int32
-    ActivityView:
-      type: object
-      properties:
-        activityId:
-          type: integer
-          format: int64
-        source:
-          type: string
-        employeeId:
-          type: integer
-          format: int64
-        identityStatus:
-          type: string
-        courseId:
-          type: string
-        contentName:
-          type: string
-        contentType:
-          type: string
-        progressPercent:
-          type: number
-        completed:
-          type: boolean
-        completedAt:
-          type: string
-          format: date-time
-        activityDate:
-          type: string
-          format: date
-        observedHours:
-          type: number
-        estimatedHours:
-          type: number
-        periodLabel:
-          type: string
-        importBatchId:
-          type: integer
-          format: int64
-        sourceRow:
-          type: integer
-          format: int32
-        rawEmail:
-          type: string
+        before: {}
+        after: {}
+        details: {}
     PageResponseActivityView:
       type: object
       properties:
