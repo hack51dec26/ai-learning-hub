@@ -7,8 +7,9 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Decide o que o utilizador quer a partir de um conjunto FECHADO de intenções. A pergunta nunca é executada nem interpretada como comando:
- * só serve para escolher uma intenção e extrair termos de pesquisa. Pergunta fora do que o role pode fazer = recusa, não "melhor esforço".
+ * Conjunto FECHADO de intenções e regras por role. A intenção é decidida pelo SIGNIFICADO da pergunta no {@link IntentClassifier}; o
+ * {@link #requested} por palavras-chave é só a CONTINGÊNCIA para quando o modelo está desligado, em baixo ou responde fora do formato.
+ * Seja qual for a origem, a pergunta nunca é executada nem interpretada como comando e pergunta fora do que o role pode fazer = recusa, não "melhor esforço".
  */
 public final class IntentRouter {
 
@@ -46,7 +47,7 @@ public final class IntentRouter {
         return n.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").trim();
     }
 
-    /** Intenção "pura" pedida, antes de olhar para o role. */
+    /** CONTINGÊNCIA por palavras-chave (sem modelo): intenção "pura" pedida, antes de olhar para o role. */
     public static Intent requested(String question, boolean personReferenced) {
         String q = normalize(question);
         if (IFCAM.matcher(q).find()) {
@@ -103,6 +104,17 @@ public final class IntentRouter {
             case TRAINING -> TRAINING.contains(intent);
             default -> false;
         };
+    }
+
+    private static final Pattern ID_REFERENCE = Pattern.compile("(?:employee|colaborador|funcionario|pessoa|id|#)\\s*[:#]?\\s*\\d{1,7}");
+
+    /**
+     * A pergunta é percebida e permitida para o role? Serve para garantir que toda a pergunta de seguimento que o assistente sugere
+     * é uma que ele próprio sabe responder (nunca uma sugestão que acabaria em recusa ou em "não percebi").
+     */
+    public static boolean answerable(AppRole role, String question, Intent notIntent) {
+        Intent requested = forRole(role, requested(question, ID_REFERENCE.matcher(normalize(question)).find()));
+        return requested != Intent.UNKNOWN && requested != notIntent && allowed(role, requested);
     }
 
     public static Set<Intent> supported(AppRole role) {

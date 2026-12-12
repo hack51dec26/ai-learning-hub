@@ -78,6 +78,83 @@ public class CatalogService {
         }, pageable);
     }
 
+    /** Termo de pesquisa com peso e origem (pergunta, obrigação, percurso) para explicar porque um curso foi sugerido. */
+    public record SuggestionTerm(String text, int weight, String origin) {
+    }
+
+    /** Curso sugerido: {@code score} soma peso do termo × peso do campo; {@code matches} diz que termos bateram e onde. */
+    public record Suggestion(Course course, int score, List<Match> matches) {
+    }
+
+    public record Match(SuggestionTerm term, List<String> fields) {
+    }
+
+    private static final int TITLE_WEIGHT = 3;
+    private static final int CATEGORY_WEIGHT = 2;
+    private static final int DESCRIPTION_WEIGHT = 1;
+    private static final int SUGGESTION_CANDIDATES_PER_TERM = 50;
+
+    /**
+     * Sugestões ancoradas em evidência (AT10): só cursos ATIVOS com fornecedor e URL registados, ordenados por relevância
+     * (título &gt; categoria &gt; descrição, vezes o peso do termo), depois gratuitos primeiro, depois título e id: sempre o mesmo resultado
+     * para a mesma entrada. Um curso sem nenhum termo a bater nunca aparece, por isso nada é inventado.
+     */
+    @Transactional(readOnly = true)
+    public List<Suggestion> suggest(List<SuggestionTerm> terms, int limit) {
+        Map<String, Course> byId = new LinkedHashMap<>();
+        Map<String, List<Match>> matches = new LinkedHashMap<>();
+        Map<String, Integer> scores = new HashMap<>();
+        for (SuggestionTerm t : terms) {
+            if (t.text() == null || t.text().isBlank()) {
+                continue;
+            }
+            String needle = t.text().trim().toLowerCase(Locale.ROOT);
+            for (Course c : search(new SearchCriteria(needle, null, null, true), 0, SUGGESTION_CANDIDATES_PER_TERM).getContent()) {
+                if (!c.isActive() || c.getProvider() == null || c.getExternalUrl() == null || c.getExternalUrl().isBlank()) {
+                    continue;
+                }
+                List<String> fields = new ArrayList<>();
+                int fieldScore = 0;
+                if (contains(c.getTitle(), needle)) {
+                    fields.add("title");
+                    fieldScore += TITLE_WEIGHT;
+                }
+                if (contains(c.getCategory(), needle)) {
+                    fields.add("category");
+                    fieldScore += CATEGORY_WEIGHT;
+                }
+                if (contains(c.getDescription(), needle)) {
+                    fields.add("description");
+                    fieldScore += DESCRIPTION_WEIGHT;
+                }
+                if (fields.isEmpty()) {
+                    fields.add("catalog");   // bateu só no id do conteúdo do fornecedor
+                    fieldScore = 1;
+                }
+                byId.putIfAbsent(c.getCourseId(), c);
+                matches.computeIfAbsent(c.getCourseId(), k -> new ArrayList<>()).add(new Match(t, fields));
+                scores.merge(c.getCourseId(), Math.max(t.weight(), 1) * fieldScore, Integer::sum);
+            }
+        }
+        return byId.values().stream()
+                .map(c -> new Suggestion(c, scores.get(c.getCourseId()), List.copyOf(matches.get(c.getCourseId()))))
+                .sorted(java.util.Comparator.comparingInt(Suggestion::score).reversed()
+                        .thenComparing((Suggestion s) -> !isFree(s.course()))
+                        .thenComparing(s -> s.course().getTitle())
+                        .thenComparing(s -> s.course().getCourseId()))
+                .limit(Math.max(limit, 0))
+                .toList();
+    }
+
+    /** Gratuito = custo registado igual a zero (é o que permite a inscrição voluntária sem aprovação). */
+    public static boolean isFree(Course c) {
+        return c.getCostEur() == null || c.getCostEur().signum() == 0;
+    }
+
+    private static boolean contains(String field, String needle) {
+        return field != null && field.toLowerCase(Locale.ROOT).contains(needle);
+    }
+
     @Transactional(readOnly = true)
     public Course get(String courseId) {
         return courses.findById(courseId).orElseThrow(() -> new ApiException.NotFound("Curso inexistente: " + courseId));

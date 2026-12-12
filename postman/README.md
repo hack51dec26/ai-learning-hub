@@ -10,6 +10,7 @@
 | `KLX-Learning-Hub-Fase6.postman_collection.json` | 14 pedidos (32 asserções): sincronização IFCAM, os 9 cenários, exportações CSV e repetição idempotente. Correr em ordem sobre a baseline restaurada; depois `scripts/baseline.sh restore` |
 | `KLX-Learning-Hub-Fase7.postman_collection.json` | 26 pedidos (49 asserções): KPIs executivos, painéis de pessoas, auditoria, rastreio IFCAM e exportações. Correr em ordem sobre a baseline restaurada; depois `scripts/baseline.sh restore` |
 | `KLX-Learning-Hub-Fase8.postman_collection.json` | 20 pedidos (40 asserções): assistente por role, recusas de escopo, resistência a instruções, catálogo e perceções. Correr em ordem sobre a baseline restaurada; depois `scripts/baseline.sh restore` |
+| `KLX-Learning-Hub-Assistente-Chat.postman_collection.json` | 81 pedidos: `POST /api/assistant/ask` por role (todas as intenções, PT/EN), recusas de escopo, injeção de instruções, validação de entrada, erros de sessão, `/insights` e auditoria. Só lê dados |
 | `KLX-Learning-Hub-local.postman_environment.json` | `baseUrl` e os e-mails das sessões demo |
 
 ## Importar no Postman

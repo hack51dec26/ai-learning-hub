@@ -2695,6 +2695,45 @@ components:
           type: array
           items:
             type: string
+        prioritizedActions:
+          type: array
+          maxItems: 3
+          description: "Próximos passos por ordem de prioridade (máx. 3), calculados no Java só com dados do escopo do role. Vazio nas recusas e quando não há nada a priorizar."
+          items:
+            $ref: "#/components/schemas/Action"
+        suggestedFollowUps:
+          type: array
+          minItems: 2
+          maxItems: 3
+          description: "Perguntas que o assistente sabe responder a este role (nunca a intenção que acabou de responder)."
+          items:
+            type: string
+        intentSource:
+          type: string
+          enum: [MODEL, KEYWORD_FALLBACK]
+          description: "Como a intenção foi decidida: pelo significado da pergunta (modelo local) ou, sem modelo, por palavras-chave. Ausente nas recusas decididas só por regras de acesso."
+    Action:
+      type: object
+      properties:
+        priority:
+          type: integer
+          format: int32
+          description: "1, 2, 3 sem saltos"
+        code:
+          type: string
+          description: "EMPLOYEE: OVERDUE_OBLIGATIONS, AT_RISK_OBLIGATIONS, PATH_MANDATORY_MODULES | PENDING_RECOMMENDATIONS. MANAGER: TEAM_NON_COMPLIANT, TEAM_AT_RISK, PENDING_APPROVALS. TRAINING: LOWEST_COMPLIANCE_BUS, CERTIFICATIONS_PENDING_VALIDATION, IFCAM_EXCEPTIONS."
+        title:
+          type: string
+        reason:
+          type: string
+        suggestedStep:
+          type: string
+        evidence:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            additionalProperties: {}
     Explanation:
       type: object
       properties:
@@ -3804,6 +3843,17 @@ components:
             type: string
         explanation:
           $ref: "#/components/schemas/Explanation"
+        prioritizedActions:
+          type: array
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/Action"
+        suggestedFollowUps:
+          type: array
+          minItems: 2
+          maxItems: 3
+          items:
+            type: string
     PageResponseActivityView:
       type: object
       properties:
