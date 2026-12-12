@@ -80,12 +80,13 @@ export function Empty({ children }: { children: ReactNode }) {
 export function ErrorMessage({ children }: { children: ReactNode }) {
   return <p className="error-message" role="alert">{children}</p>
 }
-export function Tile({ label, value, detail, icon, tone, onClick }: {
-  label: string; value: ReactNode; detail?: string; icon: IconName; tone?: string; onClick?: () => void;
+export function Tile({ label, value, detail, icon, tone, attention, onClick }: {
+  label: string; value: ReactNode; detail?: string; icon: IconName; tone?: string; attention?: AttentionTone; onClick?: () => void;
 }) {
   const contents = <><span className="tile-top"><span className={`tile-icon ${tone ?? ''}`}><Icon name={icon} size={19} /></span>{onClick && <Icon name="arrow" size={16} />}</span>
     <span className="tile-label">{label}</span><strong>{value}</strong>{detail && <span className="muted small">{detail}</span>}</>
-  return onClick ? <button className="tile" onClick={onClick}>{contents}</button> : <div className="tile">{contents}</div>
+  return onClick ? <button className="tile" data-attention={attention} onClick={onClick}>{contents}</button>
+    : <div className="tile" data-attention={attention}>{contents}</div>
 }
 export function Table({ headers, rows, empty = 'Sem registos para mostrar.' }: {
   headers: string[]; rows: { id: string; cells: ReactNode[] }[]; empty?: string;
@@ -125,4 +126,46 @@ export function formData(event: React.FormEvent<HTMLFormElement>) {
   event.preventDefault()
   const data = new FormData(event.currentTarget)
   return (key: string) => String(data.get(key) ?? '').trim()
+}
+
+export type AttentionTone = 'overdue' | 'at-risk'
+export type StatusVariant = AttentionTone | 'on-track' | 'done' | 'pending-me' | 'pending' | 'rejected' | 'na'
+const statusPresentation: Record<StatusVariant, { label: string; icon: IconName }> = {
+  overdue: { label: 'Em atraso', icon: 'alert' },
+  'at-risk': { label: 'Em risco', icon: 'clock' },
+  'on-track': { label: 'Em dia', icon: 'check' },
+  done: { label: 'Concluída', icon: 'check' },
+  'pending-me': { label: 'Aguarda a sua decisão', icon: 'arrow' },
+  pending: { label: 'Pendente', icon: 'clock' },
+  rejected: { label: 'Rejeitado', icon: 'x' },
+  na: { label: '—', icon: 'file' },
+}
+export function StatusBadge({ variant, label, hint }: { variant: StatusVariant; label?: string; hint?: string }) {
+  const presentation = statusPresentation[variant]
+  return <span className="status-cell">
+    <span className={`status-badge status-${variant}`}><Icon name={presentation.icon} size={14} />{label ?? presentation.label}</span>
+    {hint && <span className="status-hint">{hint}</span>}
+  </span>
+}
+export function Truncate({ children }: { children: string }) {
+  return <span className="truncate-two" title={children}>{children}</span>
+}
+export function AttentionCount({ value, attention }: { value: number; attention: AttentionTone }) {
+  return value > 0 ? <span className="attention-count" data-attention={attention}>{count(value)}</span> : count(value)
+}
+export function ActionInbox({ children, empty, action, attention }: {
+  children?: ReactNode; empty?: string; action?: ReactNode; attention?: AttentionTone
+}) {
+  return <section className="action-inbox" data-attention={attention}>
+    <div className="action-heading"><span className="tile-icon"><Icon name={empty ? 'check' : 'bell'} size={19} /></span><h2>Ação necessária</h2></div>
+    {empty ? <div className="table-empty"><p>{empty}</p>{action}</div> : <div className="action-items">{children}</div>}
+  </section>
+}
+export function InboxItem({ title, children, icon, action, status, attention }: {
+  title: ReactNode; children?: ReactNode; icon: IconName; action?: ReactNode; status?: ReactNode; attention?: AttentionTone
+}) {
+  return <article className="inbox-item" data-attention={attention}><span className="tile-icon"><Icon name={icon} size={18} /></span>
+    <div className="inbox-copy"><h3>{title}</h3>{children && <p>{children}</p>}</div>
+    {status}{action && <div className="inbox-action">{action}</div>}
+  </article>
 }
