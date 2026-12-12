@@ -129,12 +129,23 @@ Fase 5:
 | `GET /api/assignments/me`, `/employees/{id}`, `/{id}`, `GET /api/assignments` | escopo / TRAINING | histórico de atribuições |
 | `POST /api/assignments/reminders` | MANAGER | lembrete a um subordinado direto (visível e auditado) |
 | `GET /api/notifications`, `/unread-count`, `POST /{id}/read` | a própria sessão | notificações na aplicação |
+| `POST /api/notifications/ws-ticket` | a própria sessão | bilhete de uso único (30 s) para abrir o WebSocket |
 | `POST /api/requests`, `GET /api/requests[/{id}]`, `GET /api/requests/pending-for-me` | escopo por role | pedidos de curso/certificação |
 | `POST /api/requests/{id}/decisions` | MANAGER, TRAINING, FINANCE | aprovar/rejeitar na etapa atual |
 | `GET/PUT /api/approvers[/{role}]` | TRAINING | aprovadores de Training e Finance |
 | `POST /api/certifications`, `GET .../me`, `/employees/{id}`, `/{id}`, `GET /api/certifications` | escopo / TRAINING | registo e consulta |
 | `POST /api/certifications/{id}/validation` | TRAINING | validar ou rejeitar (renovação substitui a anterior ao validar) |
 | `GET /api/learning-paths[/{id}]`, `/me`, `/employees/{id}`, `/{id}/assignments`; `POST /{id}/assignments` | escopo / TRAINING | percursos e progresso |
+
+Fase 6 (todos só TRAINING):
+
+| Endpoint | Função |
+|---|---|
+| `POST /api/ifcam/sync?applyMovements=true` | aplica os movimentos pendentes, reconcilia com o diretório anterior e guarda a execução |
+| `GET /api/ifcam/runs`, `/runs/{id}` | execuções, contagens, hash do conteúdo, exceções e normalização de esquema |
+| `GET /api/ifcam/runs/{id}/export.csv` | diretório de 28 colunas (UTF-8 BOM, `;`, CRLF, `dd/MM/yyyy`) |
+| `GET /api/ifcam/runs/{id}/change-report.csv` | `ExternalId,Action,Field,Before,After` (BOM, `,`, CRLF) |
+| `GET /api/ifcam/runs/{id}/changes?action&externalId&field`, `/quarantine`, `GET /api/ifcam/columns` | consulta paginada/filtrável, quarentena e contrato de colunas |
 
 Exemplo (IFCAM): `curl -H 'X-Session-Email: pedro.almeida.luar.00030@example.invalid' -H 'X-Session-Role: TRAINING' -F 'file=@data/20261118_Extract_IFCAM - Copia.csv' localhost:8080/api/imports/ifcam`.
 Depois de importar, `scripts/baseline.sh restore` repõe o estado inicial.
@@ -170,3 +181,24 @@ scripts/baseline.sh restore   # repõe a baseline (para e reinicia a app)
 - `jsonb` -> `Map<String,Object>` (`AppConfig` usa `JsonNode`, porque o valor pode ser escalar).
 - `training_obligation.sources` é `text[]` no banco e `List<ObligationSource>` no Java.
 - Nomes de coluna: `CamelCaseToUnderscoresNamingStrategy` do Spring (`primaryEmail` -> `primary_email`).
+
+## Notificações em tempo real (WebSocket)
+
+A tabela `notification` é a fonte da verdade; o WebSocket só **avisa** (canal servidor → cliente) e é enviado **depois do commit**.
+Quem perdeu mensagens (ligação em baixo) recupera com `GET /api/notifications`.
+
+O navegador não consegue enviar os cabeçalhos `X-Session-*` num WebSocket, por isso a ligação usa um bilhete de uso único:
+
+```js
+// 1) pedido HTTP normal, com os cabeçalhos de sessão
+const { ticket, path } = await fetch('/api/notifications/ws-ticket', { method: 'POST', headers: { 'X-Session-Email': email, 'X-Session-Role': role } }).then(r => r.json());
+// 2) o bilhete vale 30 s e só uma vez
+const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${path}?ticket=${ticket}`);
+ws.onmessage = (e) => { const m = JSON.parse(e.data); /* m.event: 'connected' | 'notification'; m.unread; m.notification */ };
+```
+
+Mensagens: `{"event":"connected","unread":N,...}` ao ligar e `{"event":"notification","notification":{...},"unread":N}` por cada nova.
+Cada ligação só recebe as notificações do seu utilizador **e do role da sessão**; no máximo 5 ligações por sessão; o servidor envia ping a cada 25 s
+e responde `pong` a `ping`. Ao reconectar peça um bilhete novo e consulte `GET /api/notifications?unreadOnly=true`.
+O nginx (`frontend/nginx.conf`, `location /api/ws/`) encaminha o upgrade e tem timeout de 1 h. O estado das ligações fica em memória: com mais de uma
+instância da API seria preciso um broker. Origens: `klx.ws.allowed-origins` (por defeito `*`; a defesa é o bilhete).

@@ -898,6 +898,47 @@
               }
             }
           }
+        },
+        {
+          "name": "Bilhete de uso único para o WebSocket",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('bilhete de 30 s e caminho do WebSocket', () => { pm.expect(d.ticket).to.be.a('string').with.length.above(20); pm.expect(d.expiresInSeconds).to.eql(30); pm.expect(d.path).to.eql('/api/ws/notifications'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/ws-ticket",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "ws-ticket"
+              ]
+            },
+            "description": "O WebSocket em si não se testa no Postman Collection Runner: use o bilhete em ws://<host>/api/ws/notifications?ticket=<bilhete> (o Postman tem pedidos WebSocket na interface)."
+          }
         }
       ]
     },

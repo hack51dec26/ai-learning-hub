@@ -22,6 +22,7 @@ public class NotificationController {
 
     private final NotificationService notifications;
     private final CurrentSession currentSession;
+    private final com.klx.learninghub.core.ws.NotificationTicketService tickets;
 
     @Operation(summary = "As minhas notificações (só as do meu utilizador e do role da sessão)")
     @GetMapping
@@ -41,5 +42,15 @@ public class NotificationController {
     @PostMapping("/{id}/read")
     public NotificationService.View read(@PathVariable Long id) {
         return notifications.markRead(currentSession.require(), id);
+    }
+
+    public record TicketResponse(String ticket, long expiresInSeconds, String path) {
+    }
+
+    @Operation(summary = "Bilhete de uso único (30 s) para abrir o WebSocket de notificações: ws(s)://<host>/api/ws/notifications?ticket=<bilhete>")
+    @PostMapping("/ws-ticket")
+    public TicketResponse ticket() {
+        return new TicketResponse(tickets.issue(currentSession.require()), com.klx.learninghub.core.ws.NotificationTicketService.TTL.toSeconds(),
+                com.klx.learninghub.core.ws.WebSocketConfig.PATH);
     }
 }

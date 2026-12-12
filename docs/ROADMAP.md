@@ -167,9 +167,10 @@ Os valores baixos vêm dos dados sintéticos (mapeamento PIFOR→curso inventado
 **Decisões:** a data de atribuição/validação/decisão é a data de referência configurada (nunca `now()`); a primeira carga (`recalculate`) é silenciosa e depois só se notifica a entrada em At Risk/Non-Compliant (a pessoa e o gestor);
 uma atribuição ou validação posterior ressincroniza o estado se já houve primeira carga; o custo de um pedido de curso vem do catálogo (não de quem pede); ninguém aprova o próprio pedido nem valida a própria certificação;
 a validação de uma certificação paga espera pela aprovação completa do pedido; um lembrete repetido no mesmo dia não duplica.
+**Tempo real:** as notificações também são empurradas por WebSocket (`/api/ws/notifications`, bilhete de uso único de 30 s, evento só após o commit, nginx com upgrade), testado com cliente real e através do nginx; 148 testes no total.
 **Limites conhecidos:** o catálogo semeado não tem cursos pagos (os testes põem custo num curso); a Training só cria percursos por SQL/seed (a API atribui e consulta); o Manager sem gestor direto deixa o pedido sem aprovador da 1.ª etapa (visível, não bloqueia ninguém).
 
-### Fase 6 — Diretório IFCAM (AT03)
+### Fase 6 — Diretório IFCAM (AT03) ✅ concluída
 **Objetivo:** gerar o CSV de 28 colunas e o Change Report. Pode correr **em paralelo** à Fase 4/5 por outra pessoa.
 
 - `IfcamSyncService`: carregar diretório anterior normalizado → aplicar RH + movimentos → regras de situação (novo ingresso `NEW-<código>`, saída, internalização preservando `ExternalId`, mudança de manager/BU, mobilidade, recálculo PIFOR, inalterado).
@@ -178,7 +179,16 @@ a validação de uma certificação paga espera pela aprovação completa do ped
 - Saída: CSV (UTF-8 BOM, `;`, CRLF, `dd/MM/yyyy`) e Change Report (BOM, `,`, `Added/Removed/Modified` por campo, JSON completo em Added/Removed).
 - Ordem: sobreviventes na ordem original, novos ordenados por `ExternalId`. Repetir a execução reproduz a comparação sem acumular.
 
-**Testes:** golden tests por cenário (os 9 movimentos), reexecução idempotente, contrato exato das 28 colunas.
+**Testes:** golden tests por cenário (os 9 movimentos), reexecução idempotente, contrato exato das 28 colunas. ✅
+
+**Entregue:** `IfcamSyncEngine` (função pura: diretório anterior + RH + parâmetros → diretório, relatório, quarentena e exceções), `IfcamSyncService` (aplica os movimentos pendentes uma vez cada, corre o motor, guarda a execução e audita), `IfcamCsv` (BOM, `;`/`,`, CRLF), `HrDirectoryFacts` e `IfcamController` (só Training: `POST /api/ifcam/sync`, `/runs`, `/runs/{id}`, `export.csv`, `change-report.csv`, `changes`, `quarantine`, `/columns`). 177 testes no total (29 novos: 18 de regras puras + 11 de aceitação AT03); coleção Postman da Fase 6 (32 asserções).
+**Resultado real (referência 2026-12-10, 9 movimentos aplicados):** 1155 linhas anteriores → 1258 exportadas (128 novos, 25 removidos), 13 exceções `ABSENT_FROM_HR`, 1 `UNKNOWN_BU`, 1 em quarentena. Repetir a execução dá o mesmo hash do CSV e do relatório.
+**Premissas (o FD não as fixa; os resultados esperados são privados):**
+- Elegível a novo ingresso = pessoa **ativa** no RH sem linha no diretório anterior (128 na baseline, não só o M000); o `NEW-<código>` **não** é gravado em `employee`, para a repetição ser idêntica.
+- O diretório anterior nunca é alterado; cada execução compara sempre contra ele.
+- Os movimentos aplicam-se no início da sincronização (`applyMovements=false` para não aplicar).
+- Como o RH sintético difere do diretório anterior em muitos campos (cargo, gestor, PIFOR, `JobStartedOn#`), o relatório tem ~2600 linhas e não só as dos 9 movimentos; cada alteração mostra o `movementId` quando provém de um movimento.
+- Gestor: o do RH se estiver ativo e no diretório final; senão PRM da BU; 1 pessoa fica sem gestor (exceção `MANAGER_UNAVAILABLE`, o próprio PRM).
 > O FD diz que os resultados esperados são privados: construímos os nossos a partir das regras e **documentamos as premissas**.
 
 ### Fase 7 — Dashboards, KPIs e auditoria (AT07, AT13, AT14)
@@ -237,7 +247,7 @@ Com 1–2 pessoas, cortar pela ordem: IA avançada e exportações > dashboards 
 
 ## 8. Próximo passo imediato
 
-**Fase 6** (diretório IFCAM: AT03).
+**Fase 7** (dashboards, KPIs e auditoria: AT07, AT13, AT14).
 
 ## 9. Ideias para o futuro (se houver tempo)
 

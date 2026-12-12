@@ -6,7 +6,8 @@
 | `KLX-Learning-Hub-Fase2.postman_collection.json` | 27 pedidos (50 asserções): pessoas, identidade, hierarquia, movimentos. A pasta 2 altera dados: depois `scripts/baseline.sh restore` |
 | `KLX-Learning-Hub-Fase3.postman_collection.json` | 26 pedidos (54 asserções): catálogo, importação dos 3 extratos (duas vezes), plataformas. Os uploads leem `data/`: defina *Settings → General → Working directory* = raiz do repositório. Depois `scripts/baseline.sh restore` |
 | `KLX-Learning-Hub-Fase4.postman_collection.json` | 19 pedidos (38 asserções): estado e obrigações, equipa, empresa/BU, recalculação e parâmetros (AT05). Cria estados persistidos: depois `scripts/baseline.sh restore` |
-| `KLX-Learning-Hub-Fase5.postman_collection.json` | 38 pedidos (65 asserções): atribuições, notificações e lembretes, pedidos e aprovações, certificações e learning paths. Correr sobre a baseline restaurada; depois `scripts/baseline.sh restore` |
+| `KLX-Learning-Hub-Fase5.postman_collection.json` | 39 pedidos (67 asserções): atribuições, notificações e lembretes, pedidos e aprovações, certificações e learning paths. Correr sobre a baseline restaurada; depois `scripts/baseline.sh restore` |
+| `KLX-Learning-Hub-Fase6.postman_collection.json` | 14 pedidos (32 asserções): sincronização IFCAM, os 9 cenários, exportações CSV e repetição idempotente. Correr em ordem sobre a baseline restaurada; depois `scripts/baseline.sh restore` |
 | `KLX-Learning-Hub-local.postman_environment.json` | `baseUrl` e os e-mails das sessões demo |
 
 ## Importar no Postman

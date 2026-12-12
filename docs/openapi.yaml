@@ -272,6 +272,20 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/View"
+  /api/notifications/ws-ticket:
+    post:
+      tags:
+      - Notificações (AT06)
+      summary: "Bilhete de uso único (30 s) para abrir o WebSocket de notificações:\
+        \ ws(s)://<host>/api/ws/notifications?ticket=<bilhete>"
+      operationId: ticket
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TicketResponse"
   /api/learning-paths/{pathId}/assignments:
     get:
       tags:
@@ -351,6 +365,27 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/Report"
+  /api/ifcam/sync:
+    post:
+      tags:
+      - Diretório IFCAM (AT03)
+      summary: "Sincronização completa: aplica os movimentos elegíveis (uma vez cada),\
+        \ reconcilia com o diretório anterior e guarda a execução"
+      operationId: run
+      parameters:
+      - name: applyMovements
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RunSummary"
   /api/config/{key}/reset:
     post:
       tags:
@@ -1178,6 +1213,176 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/PageResponseDiagnosticResponse"
+  /api/ifcam/runs:
+    get:
+      tags:
+      - Diretório IFCAM (AT03)
+      summary: "Execuções anteriores, com contagens e hash do conteúdo (duas execuç\
+        ões iguais têm o mesmo hash)"
+      operationId: runs
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RunSummary"
+  /api/ifcam/runs/{runId}:
+    get:
+      tags:
+      - Diretório IFCAM (AT03)
+      summary: "Detalhe de uma execução: contagens, exceções, movimentos aplicados\
+        \ e normalização de esquema"
+      operationId: run_1
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RunSummary"
+  /api/ifcam/runs/{runId}/quarantine:
+    get:
+      tags:
+      - Diretório IFCAM (AT03)
+      summary: "Registos em quarentena (novos sem BU conhecida, sem código ou com\
+        \ ExternalId em conflito)"
+      operationId: quarantine
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: {}
+  /api/ifcam/runs/{runId}/export.csv:
+    get:
+      tags:
+      - Diretório IFCAM (AT03)
+      summary: "Diretório IFCAM de 28 colunas: UTF-8 com BOM, ';', CRLF, dd/MM/yyyy"
+      operationId: export
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+  /api/ifcam/runs/{runId}/changes:
+    get:
+      tags:
+      - Diretório IFCAM (AT03)
+      summary: "Change Report paginado e filtrável (ação, ExternalId, campo)"
+      operationId: changes
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: action
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: externalId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: field
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 100
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties: {}
+  /api/ifcam/runs/{runId}/change-report.csv:
+    get:
+      tags:
+      - Diretório IFCAM (AT03)
+      summary: "Change Report: ExternalId, Action, Field, Before, After (UTF-8 com\
+        \ BOM, ',', CRLF)"
+      operationId: report
+      parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+  /api/ifcam/columns:
+    get:
+      tags:
+      - Diretório IFCAM (AT03)
+      summary: "As 28 colunas do contrato, por ordem"
+      operationId: columns
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: {}
   /api/config:
     get:
       tags:
@@ -1880,6 +2085,16 @@ components:
         readAt:
           type: string
           format: date-time
+    TicketResponse:
+      type: object
+      properties:
+        ticket:
+          type: string
+        expiresInSeconds:
+          type: integer
+          format: int64
+        path:
+          type: string
     AssignRequest:
       type: object
       properties:
@@ -2018,6 +2233,21 @@ components:
           additionalProperties:
             type: integer
             format: int64
+    RunSummary:
+      type: object
+      properties:
+        runId:
+          type: integer
+          format: int64
+        referenceDate:
+          type: string
+          format: date
+        startedAt:
+          type: string
+          format: date-time
+        summary:
+          type: object
+          additionalProperties: {}
     RegisterRequest:
       type: object
       properties:
