@@ -61,4 +61,14 @@ public class IdentityResolver {
         }
         return new Resolution(Status.FOUND, candidates.iterator().next(), candidates);
     }
+
+    /**
+     * Identificador secundário (ExternalId IFCAM): só corrobora. Nunca estabelece uma ligação sozinho
+     * (FD 3.3), por isso é usado apenas para detetar conflito com a ligação por email.
+     */
+    @Transactional(readOnly = true)
+    public java.util.Optional<Long> employeeIdByIfcamExternalId(String externalId) {
+        return externalId == null || externalId.isBlank() ? java.util.Optional.empty()
+                : employees.findIdByIfcamExternalId(externalId.trim());
+    }
 }

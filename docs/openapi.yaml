@@ -53,6 +53,50 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ConfigResponse"
+  /api/catalog/courses/{courseId}:
+    get:
+      tags:
+      - Catálogo (AT10)
+      summary: Detalhe de um curso (um curso desativado só é visível para TRAINING)
+      operationId: get_1
+      parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CourseResponse"
+    put:
+      tags:
+      - Catálogo (AT10)
+      summary: Edita um curso (TRAINING). Fornecedor e identificador do conteúdo não
+        mudam
+      operationId: update_1
+      parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CourseRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CourseResponse"
   /api/people/movements/{movementId}/apply:
     post:
       tags:
@@ -87,6 +131,37 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Result"
+  /api/imports/{provider}:
+    post:
+      tags:
+      - "Atividade de aprendizagem e plataformas (AT02, AT11)"
+      summary: "Importa o extrato de um fornecedor (ifcam, linkedin ou pluralsight;\
+        \ CSV). Idempotente (TRAINING)"
+      operationId: importFile
+      parameters:
+      - name: provider
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Report"
   /api/config/{key}/reset:
     post:
       tags:
@@ -106,6 +181,116 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ConfigResponse"
+  /api/catalog/courses:
+    get:
+      tags:
+      - Catálogo (AT10)
+      summary: Pesquisa e filtra o catálogo. Só TRAINING vê cursos desativados (os
+        restantes veem apenas os ativos)
+      operationId: search
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: provider
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - IFCAM
+          - LINKEDIN
+          - PLURALSIGHT
+      - name: category
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: active
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageResponseCourseResponse"
+    post:
+      tags:
+      - Catálogo (AT10)
+      summary: "Cria um curso (TRAINING). Obrigatórios: título, fornecedor e URL"
+      operationId: create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CourseRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CourseResponse"
+  /api/catalog/courses/{courseId}/reactivate:
+    post:
+      tags:
+      - Catálogo (AT10)
+      summary: Reativa (TRAINING)
+      operationId: reactivate
+      parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CourseResponse"
+  /api/catalog/courses/{courseId}/deactivate:
+    post:
+      tags:
+      - Catálogo (AT10)
+      summary: Desativa (TRAINING). Bloqueia novas inscrições e atribuições; obrigações
+        existentes mantêm-se
+      operationId: deactivate
+      parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CourseResponse"
   /api/session/demo-users:
     get:
       tags:
@@ -122,6 +307,59 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/DemoSessionResponse"
+  /api/platform-access:
+    get:
+      tags:
+      - "Atividade de aprendizagem e plataformas (AT02, AT11)"
+      summary: "Visão da organização por fornecedor, entre os ativos (TRAINING)"
+      operationId: overview
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProviderTotals"
+  /api/platform-access/me:
+    get:
+      tags:
+      - "Atividade de aprendizagem e plataformas (AT02, AT11)"
+      summary: Plataformas da própria sessão
+      operationId: mine
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProviderView"
+  /api/platform-access/employees/{employeeId}:
+    get:
+      tags:
+      - "Atividade de aprendizagem e plataformas (AT02, AT11)"
+      summary: "Plataformas de um colaborador: associação por atividade vs. direito\
+        \ de acesso (Active/Inactive/Unknown)"
+      operationId: forEmployee
+      parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProviderView"
   /api/people/{employeeId}:
     get:
       tags:
@@ -250,12 +488,113 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/MeResponse"
+  /api/imports:
+    get:
+      tags:
+      - Importações e diagnósticos (AT02)
+      summary: Lotes de importação (mais recentes primeiro)
+      operationId: list_1
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageResponseBatchResponse"
+  /api/imports/{batchId}:
+    get:
+      tags:
+      - Importações e diagnósticos (AT02)
+      summary: "Detalhe de um lote, com a contagem de diagnósticos por código"
+      operationId: get_2
+      parameters:
+      - name: batchId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/BatchResponse"
+  /api/imports/diagnostics:
+    get:
+      tags:
+      - Importações e diagnósticos (AT02)
+      summary: "Diagnósticos (linhas rejeitadas ou por resolver), com ficheiro e linha"
+      operationId: diagnostics
+      parameters:
+      - name: batchId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: severity
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - INFO
+          - WARNING
+          - ERROR
+      - name: code
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: resolved
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageResponseDiagnosticResponse"
   /api/config:
     get:
       tags:
       - Parâmetros (AT05)
       summary: Lista todos os parâmetros com valor atual e por defeito
-      operationId: list_1
+      operationId: list_2
       responses:
         "200":
           description: OK
@@ -265,12 +604,27 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ConfigResponse"
+  /api/catalog/categories:
+    get:
+      tags:
+      - Catálogo (AT10)
+      summary: Categorias existentes (para o filtro)
+      operationId: categories
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  type: string
   /api/audit:
     get:
       tags:
       - Auditoria (AT14)
       summary: Consulta o trilho de auditoria (mais recentes primeiro)
-      operationId: search
+      operationId: search_1
       parameters:
       - name: entityType
         in: query
@@ -308,6 +662,67 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/PageResponseAuditEntryResponse"
+  /api/activity:
+    get:
+      tags:
+      - "Atividade de aprendizagem e plataformas (AT02, AT11)"
+      summary: "Registos de atividade normalizados. TRAINING: qualquer filtro (incl.\
+        \ por resolver); MANAGER: subordinados; EMPLOYEE: os próprios"
+      operationId: list_3
+      parameters:
+      - name: employeeId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: source
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: identityStatus
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageResponseActivityView"
+  /api/activity/summary:
+    get:
+      tags:
+      - "Atividade de aprendizagem e plataformas (AT02, AT11)"
+      summary: "Totais da atividade por fornecedor: registos, identificados, concluí\
+        dos, horas observadas e linhas sem horas (TRAINING)"
+      operationId: summary
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SourceSummary"
 components:
   schemas:
     ConfigUpdateRequest:
@@ -337,6 +752,61 @@ components:
         updatedAt:
           type: string
           format: date-time
+    CourseRequest:
+      type: object
+      properties:
+        provider:
+          type: string
+          enum:
+          - IFCAM
+          - LINKEDIN
+          - PLURALSIGHT
+        providerContentId:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        durationHours:
+          type: number
+        costEur:
+          type: number
+        externalUrl:
+          type: string
+    CourseResponse:
+      type: object
+      properties:
+        courseId:
+          type: string
+        provider:
+          type: string
+          enum:
+          - IFCAM
+          - LINKEDIN
+          - PLURALSIGHT
+        providerContentId:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        durationHours:
+          type: number
+        costEur:
+          type: number
+        active:
+          type: boolean
+        externalUrl:
+          type: string
+        urlProvenance:
+          type: string
+        deactivatedAt:
+          type: string
+          format: date-time
     Result:
       type: object
       properties:
@@ -356,6 +826,50 @@ components:
         employeeId:
           type: integer
           format: int64
+    Report:
+      type: object
+      properties:
+        importBatchId:
+          type: integer
+          format: int64
+        fileName:
+          type: string
+        provider:
+          type: string
+        fileAlreadyImported:
+          type: boolean
+        rows:
+          type: integer
+          format: int32
+        inserted:
+          type: integer
+          format: int32
+        duplicates:
+          type: integer
+          format: int32
+        rejectedRows:
+          type: integer
+          format: int32
+        resolved:
+          type: integer
+          format: int32
+        unresolved:
+          type: integer
+          format: int32
+        ambiguous:
+          type: integer
+          format: int32
+        reResolved:
+          type: integer
+          format: int32
+        missingHours:
+          type: integer
+          format: int32
+        diagnosticsByCode:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
     DemoSessionResponse:
       type: object
       properties:
@@ -370,6 +884,67 @@ components:
           - MANAGER
           - TRAINING
           - FINANCE
+    ProviderTotals:
+      type: object
+      properties:
+        provider:
+          type: string
+          enum:
+          - IFCAM
+          - LINKEDIN
+          - PLURALSIGHT
+        activeEmployees:
+          type: integer
+          format: int64
+        associated:
+          type: integer
+          format: int64
+        entitlementActive:
+          type: integer
+          format: int64
+        entitlementInactive:
+          type: integer
+          format: int64
+        entitlementUnknown:
+          type: integer
+          format: int64
+        associatedWithoutEntitlement:
+          type: integer
+          format: int64
+    Association:
+      type: object
+      properties:
+        evidenced:
+          type: boolean
+        activityRecords:
+          type: integer
+          format: int64
+        lastActivityDate:
+          type: string
+          format: date
+    Entitlement:
+      type: object
+      properties:
+        state:
+          type: string
+        renewalDate:
+          type: string
+          format: date
+        provenance:
+          type: string
+    ProviderView:
+      type: object
+      properties:
+        provider:
+          type: string
+          enum:
+          - IFCAM
+          - LINKEDIN
+          - PLURALSIGHT
+        association:
+          $ref: "#/components/schemas/Association"
+        entitlement:
+          $ref: "#/components/schemas/Entitlement"
     PiforView:
       type: object
       properties:
@@ -558,6 +1133,127 @@ components:
           type: string
         managerEmail:
           type: string
+    BatchResponse:
+      type: object
+      properties:
+        importBatchId:
+          type: integer
+          format: int64
+        fileName:
+          type: string
+        fileKind:
+          type: string
+        fileSha256:
+          type: string
+        rowCount:
+          type: integer
+          format: int32
+        importedAt:
+          type: string
+          format: date-time
+        importedBy:
+          type: integer
+          format: int64
+        initialLoad:
+          type: boolean
+        status:
+          type: string
+        diagnosticsByCode:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+    PageResponseBatchResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BatchResponse"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    DiagnosticResponse:
+      type: object
+      properties:
+        diagnosticId:
+          type: integer
+          format: int64
+        severity:
+          type: string
+          enum:
+          - INFO
+          - WARNING
+          - ERROR
+        code:
+          type: string
+        message:
+          type: string
+        importBatchId:
+          type: integer
+          format: int64
+        fileName:
+          type: string
+        sourceRow:
+          type: integer
+          format: int32
+        externalId:
+          type: string
+        employeeId:
+          type: integer
+          format: int64
+        resolved:
+          type: boolean
+        rawRecord:
+          type: object
+          additionalProperties: {}
+    PageResponseDiagnosticResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiagnosticResponse"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PageResponseCourseResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CourseResponse"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
     AuditEntryResponse:
       type: object
       properties:
@@ -617,6 +1313,99 @@ components:
         totalPages:
           type: integer
           format: int32
+    ActivityView:
+      type: object
+      properties:
+        activityId:
+          type: integer
+          format: int64
+        source:
+          type: string
+        employeeId:
+          type: integer
+          format: int64
+        identityStatus:
+          type: string
+        courseId:
+          type: string
+        contentName:
+          type: string
+        contentType:
+          type: string
+        progressPercent:
+          type: number
+        completed:
+          type: boolean
+        completedAt:
+          type: string
+          format: date-time
+        activityDate:
+          type: string
+          format: date
+        observedHours:
+          type: number
+        estimatedHours:
+          type: number
+        periodLabel:
+          type: string
+        importBatchId:
+          type: integer
+          format: int64
+        sourceRow:
+          type: integer
+          format: int32
+        rawEmail:
+          type: string
+    PageResponseActivityView:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    SourceSummary:
+      type: object
+      properties:
+        source:
+          type: string
+        records:
+          type: integer
+          format: int64
+        resolved:
+          type: integer
+          format: int64
+        unresolved:
+          type: integer
+          format: int64
+        ambiguous:
+          type: integer
+          format: int64
+        completedRecords:
+          type: integer
+          format: int64
+        recordsWithObservedHours:
+          type: integer
+          format: int64
+        recordsMissingHours:
+          type: integer
+          format: int64
+        observedHours:
+          type: number
+        distinctEmployees:
+          type: integer
+          format: int64
   securitySchemes:
     sessionEmail:
       type: apiKey

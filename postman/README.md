@@ -1,9 +1,10 @@
-# Postman — testes das Fases 1 e 2
+# Postman — testes das Fases 1 a 3
 
 | Ficheiro | Conteúdo |
 |---|---|
 | `KLX-Learning-Hub-Fase1.postman_collection.json` | 34 pedidos com testes (65 asserções): sessão/RBAC, parâmetros, auditoria |
 | `KLX-Learning-Hub-Fase2.postman_collection.json` | 27 pedidos (50 asserções): pessoas, identidade, hierarquia, movimentos. A pasta 2 altera dados: depois `scripts/baseline.sh restore` |
+| `KLX-Learning-Hub-Fase3.postman_collection.json` | 26 pedidos (54 asserções): catálogo, importação dos 3 extratos (duas vezes), plataformas. Os uploads leem `data/`: defina *Settings → General → Working directory* = raiz do repositório. Depois `scripts/baseline.sh restore` |
 | `KLX-Learning-Hub-local.postman_environment.json` | `baseUrl` e os e-mails das sessões demo |
 
 ## Importar no Postman
@@ -17,6 +18,6 @@
 
 ## Sem interface (CI)
 ```bash
-docker run --rm --network host -v "$PWD":/etc/newman postman/newman run KLX-Learning-Hub-Fase1.postman_collection.json \
-  -e KLX-Learning-Hub-local.postman_environment.json
+docker run --rm --network host -v "$PWD":/work -w /work postman/newman run postman/KLX-Learning-Hub-Fase1.postman_collection.json \
+  -e postman/KLX-Learning-Hub-local.postman_environment.json --working-dir /work
 ```

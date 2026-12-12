@@ -5,6 +5,10 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/klx_learning_hub}
     username: ${DB_USER:postgres}
     password: ${DB_PASSWORD:postgres}
+  servlet:
+    multipart:
+      max-file-size: 25MB     # extratos dos fornecedores (o IFCAM tem ~4 mil linhas)
+      max-request-size: 25MB
   jpa:
     open-in-view: false
     hibernate:

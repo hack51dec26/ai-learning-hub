@@ -19,7 +19,9 @@ OpenAPI, Testcontainers (27 testes) e fluxo de baseline.
 
 **Fase 2 (concluída):** identidade, população ativa, hierarquia, movimentos de RH e PIFOR.
 
-**Ainda não existe:** compliance, importadores, IFCAM, notificações, aprovações, frontend ligado e IA.
+**Fase 3 (concluída):** catálogo, importadores dos 3 fornecedores e acesso a plataformas.
+
+**Ainda não existe:** compliance, diretório IFCAM, notificações, aprovações, frontend ligado e IA.
 
 ## 2. Princípios de arquitetura (valem para todas as fases)
 
@@ -103,7 +105,7 @@ com lock pessimista, só se a data efetiva ≤ data de referência, uma transaç
 Adriana Ramos tem 78 subordinados diretos, dos quais 57 ativos; o banco já impede auto-ligações (`CHECK employee_no_self_manager`), o código defende-se mesmo assim.
 **Decisões:** movimentos não são aplicados no arranque (a baseline mantém os 9 por aplicar; Training aplica-os via API); um movimento rejeitado não grava nada e não bloqueia os outros.
 
-### Fase 3 — Catálogo e importadores (AT10, AT02, AT11)
+### Fase 3 — Catálogo e importadores (AT10, AT02, AT11) ✅ concluída
 **Objetivo:** dados de aprendizagem normalizados e rastreáveis.
 
 - **Catálogo (AT10):** CRUD, pesquisa/filtros, desativar (bloqueia novas inscrições/atribuições, mantém obrigações existentes), validação de campos obrigatórios.
@@ -116,7 +118,16 @@ Adriana Ramos tem 78 subordinados diretos, dos quais 57 ativos; o banco já impe
 - **Acesso a plataformas (AT11):** associação por atividade ≠ licença; sem linha → `Unknown`.
 
 **Testes:** importar duas vezes → mesmas contagens; casos de borda de cada provider; linhas sem correspondência.
-**Pronto quando:** o segundo import não altera nada e o relatório de diagnósticos lista as linhas rejeitadas com ficheiro e linha.
+**Pronto quando:** o segundo import não altera nada e o relatório de diagnósticos lista as linhas rejeitadas com ficheiro e linha. ✅
+
+**Entregue:** `CatalogService`/API (CRUD com validação, pesquisa e filtros, desativar/reativar auditados, guarda `requireActive` para as fases 4-5);
+`ActivityImportService` com um `ProviderFormat` por fornecedor (IFCAM, LinkedIn, Pluralsight) sobre uma base comum (`ImportBatchService`: lote + diagnósticos com ficheiro e linha);
+upload `POST /api/imports/{provider}`, consulta de lotes/diagnósticos/atividade/totais; `PlatformAccessService` (associação vs. acesso, `UNKNOWN` por omissão);
+`EmployeeAccess` (política única de escopo, partilhada por todos os módulos); 86 testes no total; coleção Postman da Fase 3.
+**Resultados reais:** IFCAM 3870 linhas = 3837 identificadas + 33 por resolver (3 emails fora do RH), 1918 concluídas, 2684,93 h; LinkedIn 603 (431 concluídas, 204,69 h); Pluralsight 67 (54 concluídas, 41,43 h); reimportar insere 0.
+**Decisões:** fingerprint = conteúdo da linha + ocorrência da linha idêntica; reimportar tenta de novo as linhas por resolver e marca os diagnósticos como resolvidos; valores inválidos são rejeitados (ficam `NULL`) mas a linha mantém-se;
+datas IFCAM sem fuso interpretam-se em UTC e as do LinkedIn em hora do Pacífico (PST/PDT); o ExternalId IFCAM só corrobora (conflito com o email → `AMBIGUOUS`); só Training vê linhas por resolver.
+**Fica para a Fase 8:** a sugestão de cursos assistida por IA (AT10) e a pesquisa semântica do catálogo.
 
 ### Fase 4 — Motor de compliance (AT04) e parâmetros (AT05)
 **Objetivo:** o coração do produto; tudo o que é dashboard e IA depende daqui.
@@ -208,4 +219,12 @@ Com 1–2 pessoas, cortar pela ordem: IA avançada e exportações > dashboards 
 
 ## 8. Próximo passo imediato
 
-**Fase 3** (catálogo e importadores: AT10, AT02, AT11).
+**Fase 4** (motor de compliance e parâmetros: AT04, AT05).
+
+## 9. Ideias para o futuro (se houver tempo)
+
+- **Integração com a base legado da KLX.** Hoje todos os dados vêm de ficheiros em `data/`. Para uma integração real: uma porta por fonte externa
+  (`HrSource` com `FileHrSource` hoje e `LegacyHrSource` amanhã), o RH a entrar pelo mesmo pipeline dos fornecedores (lote, diff novo/alterado/saído, auditoria),
+  uma tabela `employee_source_ref(source, source_id)` para guardar a chave do legado, e credenciais só por variáveis de ambiente/segredos.
+  Perguntas para a KLX: tipo de acesso (BD, API ou ficheiros) e frequência, identificador estável da pessoa, se precisa de receber algo de volta, quem é o dono da hierarquia.
+  Atenção a dados pessoais reais (RGPD) na auditoria, nos exports e no assistente de IA.

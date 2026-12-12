@@ -1,6 +1,6 @@
 # KLX Learning Hub — backend
 
-Monólito modular em Spring Boot 4.2 / Java 25 / Lombok. Fases 1 e 2 concluídas (fundação; pessoas, identidade, hierarquia e movimentos). O esquema vem das migrações Flyway; o Hibernate só o confere (`ddl-auto: validate`).
+Monólito modular em Spring Boot 4.2 / Java 25 / Lombok. Fases 1 a 3 concluídas (fundação; pessoas e movimentos; catálogo, importadores e plataformas). O esquema vem das migrações Flyway; o Hibernate só o confere (`ddl-auto: validate`).
 
 ## Módulos (`com.klx.learninghub.<modulo>.domain`)
 
@@ -99,13 +99,27 @@ Fase 2:
 | `GET /api/people/hierarchy/issues` | TRAINING | auto-ligações, ciclos, gestores externos ou por resolver |
 | `GET /api/people/movements`, `POST /api/people/movements/apply`, `POST .../{id}/apply` | TRAINING | movimentos de RH, idempotentes |
 
+Fase 3:
+
+| Endpoint | Role | Função |
+|---|---|---|
+| `GET /api/catalog/courses?q&provider&category&active`, `GET .../{id}`, `GET /api/catalog/categories` | todos (só TRAINING vê desativados) | pesquisa e filtros |
+| `POST/PUT /api/catalog/courses[/{id}]`, `POST .../{id}/deactivate`, `.../reactivate` | TRAINING | criar, editar, desativar (nunca apagar) |
+| `POST /api/imports/{ifcam\|linkedin\|pluralsight}` (multipart `file`) | TRAINING | importa o extrato; idempotente; devolve o relatório |
+| `GET /api/imports`, `GET /api/imports/{id}`, `GET /api/imports/diagnostics` | TRAINING | lotes e linhas rejeitadas com ficheiro e linha |
+| `GET /api/activity`, `GET /api/activity/summary` | escopo por role / TRAINING | atividade normalizada e totais por fornecedor |
+| `GET /api/platform-access/me`, `.../employees/{id}`, `GET /api/platform-access` | escopo por role / TRAINING | associação por atividade vs. acesso (Active/Inactive/Unknown) |
+
+Exemplo (IFCAM): `curl -H 'X-Session-Email: pedro.almeida.luar.00030@example.invalid' -H 'X-Session-Role: TRAINING' -F 'file=@data/20261118_Extract_IFCAM - Copia.csv' localhost:8080/api/imports/ifcam`.
+Depois de importar, `scripts/baseline.sh restore` repõe o estado inicial.
+
 Os movimentos **não** são aplicados no arranque: a baseline tem os 9 por aplicar. Depois de os aplicar, `scripts/baseline.sh restore` repõe o estado inicial.
 
 Contrato: `docs/openapi.yaml` (também em `/v3/api-docs` e `/swagger-ui.html`).
 
 ## Testes
 
-58 testes de integração com **Postgres real** (Testcontainers) e as migrações Flyway verdadeiras (`*IT`). Precisam de Docker:
+86 testes de integração com **Postgres real** (Testcontainers) e as migrações Flyway verdadeiras (`*IT`). Precisam de Docker:
 
 ```bash
 cd backend && mvn test

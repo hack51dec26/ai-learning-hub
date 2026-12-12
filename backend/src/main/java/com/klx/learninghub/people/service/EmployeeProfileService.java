@@ -36,13 +36,14 @@ public class EmployeeProfileService {
 
     private final EmployeeRepository employees;
     private final HierarchyService hierarchy;
+    private final EmployeeAccess access;
     private final PiforRuleEngine pifor;
     private final ConfigService config;
 
     @Transactional(readOnly = true)
     public Profile profile(Session session, Long employeeId) {
         Employee e = employees.findById(employeeId).orElse(null);
-        if (!canView(session, employeeId) || e == null) {
+        if (!access.canView(session, employeeId) || e == null) {
             // 404 e 403 indistinguíveis para não revelar quem existe fora do escopo.
             throw new ApiException.Forbidden("Sem acesso a este colaborador.");
         }
@@ -63,16 +64,5 @@ public class EmployeeProfileService {
                         e.getPrimaryBu() == null ? null : e.getPrimaryBu().getBuCode(), e.getJobTitle(),
                         ActivePopulationService.isActive(e, ref)))
                 .toList();
-    }
-
-    private boolean canView(Session session, Long targetId) {
-        if (session.employeeId().equals(targetId)) {
-            return true;
-        }
-        return switch (session.role()) {
-            case TRAINING -> true;
-            case MANAGER -> hierarchy.isDirectReport(session.employeeId(), targetId);
-            default -> false;
-        };
     }
 }

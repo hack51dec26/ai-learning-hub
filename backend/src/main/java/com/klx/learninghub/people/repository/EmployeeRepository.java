@@ -21,6 +21,9 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
                or lower(e.email) = :email or lower(e.clientEmail) = :email""")
     List<Long> findIdsByAnyEmail(@Param("email") String lowerEmail);
 
+    @Query("select e.employeeId from Employee e where e.ifcamExternalId = :externalId")
+    Optional<Long> findIdByIfcamExternalId(@Param("externalId") String externalId);
+
     /** Pessoas ativas na data (FD 3.3): flag ativa, entrada não posterior e saída ausente ou posterior à data. */
     @Query("""
             select e from Employee e left join fetch e.primaryBu

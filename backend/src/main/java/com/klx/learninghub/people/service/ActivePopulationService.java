@@ -51,6 +51,13 @@ public class ActivePopulationService {
         return employees.findActiveOn(config.referenceDate());
     }
 
+    /** Ids das pessoas ativas na data de referência (para outros módulos, sem expor a entidade). */
+    @Transactional(readOnly = true)
+    public java.util.Set<Long> activeEmployeeIds() {
+        return employees.findActiveOn(config.referenceDate()).stream().map(Employee::getEmployeeId)
+                .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new));
+    }
+
     @Transactional(readOnly = true)
     public Population population() {
         LocalDate ref = config.referenceDate();
