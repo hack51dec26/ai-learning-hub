@@ -41,7 +41,7 @@ public class ActivityController {
     @PostMapping(value = "/imports/{provider}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ActivityImportService.Report importFile(@PathVariable String provider, @RequestParam("file") MultipartFile file) throws IOException {
         if (file.isEmpty()) {
-            throw new ApiException.BadRequest("IMPORT_EMPTY", "Ficheiro vazio.");
+            throw new ApiException.BadRequest("IMPORT_EMPTY", "The file is empty.");
         }
         return importer.importFile(provider, file.getOriginalFilename() == null ? "upload.csv" : file.getOriginalFilename(), file.getBytes());
     }

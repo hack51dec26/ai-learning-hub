@@ -179,7 +179,7 @@ class MovementIT extends IsolatedDatabaseIT {
         movements.applyAll().forEach(r -> byId.put(r.movementId(), r));
 
         assertThat(byId.get("T1").status()).isEqualTo(MovementService.Status.REJECTED);
-        assertThat(byId.get("T1").detail()).contains("ciclo");
+        assertThat(byId.get("T1").detail()).contains("reporting cycle");
         assertThat(byId.get("T2").status()).isEqualTo(MovementService.Status.REJECTED);
         assertThat(byId.get("T3").status()).isEqualTo(MovementService.Status.REJECTED);
         assertThat(byId.get("T4").status()).isEqualTo(MovementService.Status.REJECTED);

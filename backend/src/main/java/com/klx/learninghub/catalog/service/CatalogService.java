@@ -40,7 +40,10 @@ public class CatalogService {
                               String category, BigDecimal durationHours, BigDecimal costEur, String externalUrl) {
     }
 
-    public record SearchCriteria(String q, Provider provider, String category, Boolean active) {
+    public record SearchCriteria(String q, Provider provider, String category, Boolean active, Boolean shortCourse, java.util.List<String> courseIds) {
+        public SearchCriteria(String q, Provider provider, String category, Boolean active) {
+            this(q, provider, category, active, null, null);
+        }
     }
 
     private static final int MAX_PAGE_SIZE = 100;
@@ -51,11 +54,13 @@ public class CatalogService {
     private final AuditService audit;
     private final CurrentSession currentSession;
     private final EntityManager em;
+    private final com.klx.learninghub.core.service.ConfigService config;
 
     @Transactional(readOnly = true)
     public Page<Course> search(SearchCriteria c, int page, int size) {
         var pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
                 Sort.by("title").ascending().and(Sort.by("courseId")));
+        Long limit = c.shortCourse() == null ? null : (long) config.getInt(com.klx.learninghub.core.service.ConfigKey.SHORT_COURSE_MAX_HOURS);
         return courses.findAll((root, query, cb) -> {
             List<Predicate> p = new ArrayList<>();
             if (c.q() != null && !c.q().isBlank()) {
@@ -74,8 +79,26 @@ public class CatalogService {
             if (c.active() != null) {
                 p.add(cb.equal(root.get("active"), c.active()));
             }
+            if (limit != null) {
+                var duration = root.<BigDecimal>get("durationHours");
+                var threshold = BigDecimal.valueOf(limit);
+                p.add(c.shortCourse() ? cb.or(cb.isNull(duration), cb.lessThanOrEqualTo(duration, threshold))
+                        : cb.greaterThan(duration, threshold));
+            }
+            if (c.courseIds() != null) {
+                p.add(c.courseIds().isEmpty() ? cb.disjunction() : root.get("courseId").in(c.courseIds()));
+            }
             return cb.and(p.toArray(Predicate[]::new));
         }, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.Map<String, String> externalLinks(java.util.List<String> courseIds) {
+        java.util.Map<String, String> links = new java.util.LinkedHashMap<>();
+        for (Course course : courses.findAllById(courseIds)) {
+            if (course.getExternalUrl() != null) links.put(course.getCourseId(), course.getExternalUrl());
+        }
+        return links;
     }
 
     /** Termo de pesquisa com peso e origem (pergunta, obrigação, percurso) para explicar porque um curso foi sugerido. */
@@ -157,7 +180,7 @@ public class CatalogService {
 
     @Transactional(readOnly = true)
     public Course get(String courseId) {
-        return courses.findById(courseId).orElseThrow(() -> new ApiException.NotFound("Curso inexistente: " + courseId));
+        return courses.findById(courseId).orElseThrow(() -> new ApiException.NotFound("Course not found: " + courseId));
     }
 
     @Transactional(readOnly = true)
@@ -200,7 +223,7 @@ public class CatalogService {
         Course c = get(courseId);
         if (!c.isActive()) {
             throw new ApiException.BusinessRule("COURSE_INACTIVE",
-                    "O curso '" + c.getTitle() + "' está desativado: não aceita novas inscrições nem atribuições.");
+                    "Course '" + c.getTitle() + "' is inactive and cannot receive new enrolments or assignments.");
         }
         return c;
     }
@@ -216,7 +239,7 @@ public class CatalogService {
     public Course create(CourseInput in) {
         List<String> errors = validate(in, true, true);
         if (in.provider() == null) {
-            errors.add("provider: obrigatório");
+            errors.add("Provider is required.");
         }
         failIfAny(errors);
         em.createNativeQuery("select pg_advisory_xact_lock(" + COURSE_ID_LOCK + ")").getSingleResult();   // ids sequenciais sem corrida
@@ -229,7 +252,7 @@ public class CatalogService {
         c.setProviderContentId(blankToNull(in.providerContentId()) != null ? in.providerContentId().trim() : "LOCAL-" + c.getCourseId());
         if (courses.findByProviderAndProviderContentId(c.getProvider(), c.getProviderContentId()).isPresent()) {
             throw new ApiException.BusinessRule("COURSE_DUPLICATE",
-                    "Já existe um curso de " + c.getProvider() + " com o conteúdo '" + c.getProviderContentId() + "'.");
+                    "A course from " + c.getProvider() + " already exists with content ID '" + c.getProviderContentId() + "'.");
         }
         apply(c, in);
         c.setActive(true);
@@ -272,7 +295,7 @@ public class CatalogService {
         Course c = get(courseId);
         if (!c.isActive()) {
             if (blankToNull(c.getExternalUrl()) == null) {
-                throw new ApiException.BusinessRule("COURSE_URL_REQUIRED", "Um curso ativo exige URL externo.");
+                throw new ApiException.BusinessRule("COURSE_URL_REQUIRED", "An active course requires an external URL.");
             }
             c.setActive(true);
             c.setDeactivatedAt(null);
@@ -288,23 +311,23 @@ public class CatalogService {
     private static List<String> validate(CourseInput in, boolean requireUrl, boolean creating) {
         List<String> errors = new ArrayList<>();
         if (blankToNull(in.title()) == null) {
-            errors.add("title: obrigatório");
+            errors.add("Title is required.");
         } else if (in.title().trim().length() > 300) {
-            errors.add("title: no máximo 300 caracteres");
+            errors.add("Title must contain up to 300 characters.");
         }
         if (in.durationHours() != null && in.durationHours().signum() < 0) {
-            errors.add("durationHours: não pode ser negativa");
+            errors.add("Duration must be zero or greater.");
         }
         if (in.costEur() != null && in.costEur().signum() < 0) {
-            errors.add("costEur: não pode ser negativo");
+            errors.add("Cost must be zero or greater.");
         }
         String url = blankToNull(in.externalUrl());
         if (url == null) {
             if (requireUrl) {
-                errors.add("externalUrl: obrigatório para cursos ativos");
+                errors.add("An external URL is required for active courses.");
             }
         } else if (!isHttpUrl(url)) {
-            errors.add("externalUrl: tem de ser um URL http(s) válido");
+            errors.add("Enter a valid HTTP or HTTPS URL.");
         }
         return errors;
     }

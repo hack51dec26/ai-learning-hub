@@ -116,6 +116,7 @@ class NotificationSocketIT extends IsolatedDatabaseIT {
         assertThat(msg).as("push para a destinatária").isNotNull();
         assertThat(JsonPath.<String>read(msg, "$.event")).isEqualTo("notification");
         assertThat(JsonPath.<String>read(msg, "$.notification.type")).isEqualTo("RECOMMENDATION");
+        assertThat(JsonPath.<String>read(msg, "$.notification.message")).startsWith("Training recommendation: ");
         assertThat(JsonPath.<Integer>read(msg, "$.unread")).isEqualTo(1);
         assertThat(JsonPath.<String>read(msg, "$.notification.createdAt")).isNotBlank();
         assertThat(other.messages.poll(1, TimeUnit.SECONDS)).as("outro colaborador não recebe").isNull();

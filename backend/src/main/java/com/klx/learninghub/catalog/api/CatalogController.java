@@ -57,11 +57,13 @@ public class CatalogController {
                                                @RequestParam(required = false) Provider provider,
                                                @RequestParam(required = false) String category,
                                                @RequestParam(required = false) Boolean active,
+                                               @RequestParam(required = false) Boolean shortCourse,
+                                               @RequestParam(required = false) java.util.List<String> courseIds,
                                                @RequestParam(defaultValue = "0") int page,
                                                @RequestParam(defaultValue = "20") int size) {
         boolean training = currentSession.require().role() == AppRole.TRAINING;
         Boolean effectiveActive = training ? active : Boolean.TRUE;
-        return PageResponse.from(service.search(new CatalogService.SearchCriteria(q, provider, category, effectiveActive), page, size)
+        return PageResponse.from(service.search(new CatalogService.SearchCriteria(q, provider, category, effectiveActive, shortCourse, courseIds), page, size)
                 .map(CourseResponse::from));
     }
 

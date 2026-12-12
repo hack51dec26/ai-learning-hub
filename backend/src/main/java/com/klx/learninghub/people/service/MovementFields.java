@@ -43,12 +43,12 @@ final class MovementFields {
         SIMPLE.put("Is Active", new Field(e -> e.isActiveFlag(), (e, v) -> e.setActiveFlag(v != null && Boolean.parseBoolean(v))));
         SIMPLE.put("Employee Type", new Field(Employee::getEmployeeType, (e, v) -> {
             if (v == null) {
-                throw new ApiException.BusinessRule("MOVEMENT_INVALID_VALUE", "Employee Type não pode ficar vazio.");
+                throw new ApiException.BusinessRule("MOVEMENT_INVALID_VALUE", "Employee Type is required.");
             }
             try {
                 e.setEmployeeType(EmployeeType.valueOf(v.toUpperCase(Locale.ROOT)));
             } catch (IllegalArgumentException ex) {
-                throw new ApiException.BusinessRule("MOVEMENT_INVALID_VALUE", "Employee Type inválido: " + v);
+                throw new ApiException.BusinessRule("MOVEMENT_INVALID_VALUE", "Invalid Employee Type: " + v);
             }
         }));
     }
@@ -65,7 +65,7 @@ final class MovementFields {
             try {
                 set.accept(e, v == null ? null : LocalDate.parse(v.length() > 10 ? v.substring(0, 10) : v));
             } catch (java.time.format.DateTimeParseException ex) {
-                throw new ApiException.BusinessRule("MOVEMENT_INVALID_VALUE", key + " inválida: " + v);
+                throw new ApiException.BusinessRule("MOVEMENT_INVALID_VALUE", key + " is invalid: " + v);
             }
         }));
     }

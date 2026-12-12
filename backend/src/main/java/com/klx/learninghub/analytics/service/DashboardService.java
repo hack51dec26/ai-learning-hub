@@ -30,10 +30,10 @@ public class DashboardService {
     public record EmployeeDashboard(ComplianceQueryService.EmployeeDetail compliance, List<AssignmentService.Line> obligations,
                                     List<AssignmentService.Line> recommendations, List<AssignmentService.Line> voluntary,
                                     List<CertificationService.View> certifications, List<PlatformAccessService.ProviderView> platformAccess,
-                                    List<RequestService.RequestView> requests, List<ActivityQueryService.ActivityView> history, long historyTotal) {
+                                    List<RequestService.RequestView> requests, List<ActivityQueryService.ActivityView> history, long historyTotal, Map<String, String> courseUrls) {
     }
 
-    public record TeamDashboard(ComplianceQueryService.TeamView team, ComplianceQueryService.TeamDeadlines deadlines, String reminderAction) {
+    public record TeamDashboard(ComplianceQueryService.TeamView team, ComplianceQueryService.TeamDeadlines deadlines, String reminderAction, List<Long> remindedEmployees) {
     }
 
     public record Reconciliation(String rate, long companyNumerator, long sumBuNumerator, long companyDenominator, long sumBuDenominator, boolean ok) {
@@ -51,6 +51,8 @@ public class DashboardService {
     private final ActivityQueryService activity;
     private final ActivePopulationService population;
     private final EmployeeAccess access;
+    private final com.klx.learninghub.catalog.service.CatalogService catalog;
+    private final com.klx.learninghub.training.service.ReminderService reminders;
 
     /** Vista individual: a própria pessoa, o seu manager (subordinado direto) ou a Training. Fora do escopo: 403. */
     @Transactional(readOnly = true)
@@ -58,14 +60,18 @@ public class DashboardService {
         access.requireView(s, employeeId);
         List<AssignmentService.Line> all = assignments.forEmployee(s, employeeId, null);
         var page = activity.list(employeeId, null, null, false, 0, 50);
-        return new EmployeeDashboard(compliance.employee(s, employeeId),
+        var detail = compliance.employee(s, employeeId);
+        var links = catalog.externalLinks(detail.obligations().stream().map(o -> o.courseId()).filter(java.util.Objects::nonNull).distinct().toList());
+        return new EmployeeDashboard(detail,
                 of(all, AssignmentType.MANDATORY), of(all, AssignmentType.RECOMMENDATION), of(all, AssignmentType.VOLUNTARY),
-                certifications.forEmployee(s, employeeId), platform.forEmployee(employeeId), requestsOf(s, employeeId), page.items(), page.totalElements());
+                certifications.forEmployee(s, employeeId), platform.forEmployee(employeeId), requestsOf(s, employeeId), page.items(), page.totalElements(), links);
     }
 
     @Transactional(readOnly = true)
     public TeamDashboard team(Session manager, int windowDays) {
-        return new TeamDashboard(compliance.team(manager), compliance.teamDeadlines(manager, windowDays), "POST /api/assignments/reminders");
+        var deadlines = compliance.teamDeadlines(manager, windowDays);
+        return new TeamDashboard(compliance.team(manager), deadlines, "POST /api/assignments/reminders",
+                reminders.remindedEmployees(manager, deadlines.referenceDate()));
     }
 
     /** Empresa, internos e externos; as taxas por BU somam-se (numeradores e denominadores) às da empresa. */

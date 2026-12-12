@@ -65,7 +65,7 @@ public class ActivityImportService {
 
     public ProviderFormat format(String name) {
         return formats.stream().filter(f -> f.kind().equalsIgnoreCase(name)).findFirst()
-                .orElseThrow(() -> new ApiException.NotFound("Fornecedor desconhecido: " + name + " (use ifcam, linkedin ou pluralsight)."));
+                .orElseThrow(() -> new ApiException.NotFound("Unknown provider: " + name + " (choose ifcam, linkedin or pluralsight)."));
     }
 
     @Transactional
@@ -201,8 +201,8 @@ public class ActivityImportService {
             List<String> headers = parser.getHeaderNames();
             List<String> missing = format.requiredHeaders().stream().filter(h -> !headers.contains(h)).toList();
             if (!missing.isEmpty()) {
-                throw new ApiException.BadRequest("IMPORT_BAD_FORMAT", "O ficheiro não parece um extrato " + format.kind()
-                        + ": faltam os cabeçalhos " + missing + ".");
+                throw new ApiException.BadRequest("IMPORT_BAD_FORMAT", "The file does not look like a valid extract for " + format.kind()
+                        + ". Missing headers: " + missing + ".");
             }
             for (CSVRecord rec : parser) {
                 int rowNo = (int) rec.getRecordNumber() + 1;   // linha 1 = cabeçalho
@@ -225,10 +225,10 @@ public class ActivityImportService {
             if (e instanceof ApiException api) {
                 throw api;
             }
-            throw new ApiException.BadRequest("IMPORT_BAD_FORMAT", "Ficheiro CSV ilegível: " + e.getMessage());
+            throw new ApiException.BadRequest("IMPORT_BAD_FORMAT", "Could not read the CSV file: " + e.getMessage());
         }
         if (rows.isEmpty() && structural.isEmpty()) {
-            throw new ApiException.BadRequest("IMPORT_EMPTY", "O ficheiro não tem linhas de dados.");
+            throw new ApiException.BadRequest("IMPORT_EMPTY", "The CSV file contains no data rows.");
         }
     }
 

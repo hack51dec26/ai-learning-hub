@@ -29,7 +29,7 @@ public class EmployeeAccess {
 
     public void requireView(Session session, Long targetEmployeeId) {
         if (targetEmployeeId == null || !canView(session, targetEmployeeId)) {
-            throw new ApiException.Forbidden("Sem acesso a este colaborador.");
+            throw new ApiException.Forbidden("You cannot access this employee.");
         }
     }
 }

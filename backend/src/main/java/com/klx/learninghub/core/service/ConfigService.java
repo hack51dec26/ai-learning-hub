@@ -36,7 +36,7 @@ public class ConfigService {
 
     @Transactional(readOnly = true)
     public AppConfig find(String key) {
-        return repository.findById(key).orElseThrow(() -> new ApiException.NotFound("Parâmetro inexistente: " + key));
+        return repository.findById(key).orElseThrow(() -> new ApiException.NotFound("Parameter not found: " + key));
     }
 
     // ── leituras tipadas (uso interno dos outros serviços) ──
@@ -108,7 +108,7 @@ public class ConfigService {
     }
 
     private static ConfigKey knownKey(String key) {
-        return ConfigKey.of(key).orElseThrow(() -> new ApiException.NotFound("Parâmetro inexistente: " + key));
+        return ConfigKey.of(key).orElseThrow(() -> new ApiException.NotFound("Parameter not found: " + key));
     }
 
     private Object plain(JsonNode node) {

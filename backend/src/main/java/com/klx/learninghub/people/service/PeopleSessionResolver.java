@@ -27,12 +27,12 @@ public class PeopleSessionResolver implements SessionResolver {
     @Transactional(readOnly = true)
     public Session resolve(String email, AppRole role) {
         Employee e = employees.findByPrimaryEmailIgnoreCase(email.trim())
-                .orElseThrow(() -> new ApiException.Unauthorized("Utilizador desconhecido."));
+                .orElseThrow(() -> new ApiException.Unauthorized("Unknown user."));
         boolean allowed = role == AppRole.EMPLOYEE
                 ? e.isActiveFlag()
                 : roles.existsById(new AppUserRoleId(e.getEmployeeId(), role));
         if (!allowed) {
-            throw new ApiException.Forbidden("O utilizador não detém o role " + role + ".");
+            throw new ApiException.Forbidden("The user does not have the role " + role + ".");
         }
         return new Session(e.getEmployeeId(), e.getPrimaryEmail(), e.getFullName(), role);
     }

@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
  */
 public final class SafeText {
 
-    public static final String PLACEHOLDER = "[conteúdo suspeito omitido]";
+    public static final String PLACEHOLDER = "[suspicious content omitted]";
 
     private static final Pattern INJECTION = Pattern.compile(
             "(?i)(ignor[ae]\\w*\\b.{0,40}\\b(regra|instru|permiss|permission|rule|instruction|previous|anterior|prompt)"
@@ -38,7 +38,7 @@ public final class SafeText {
 
     public static String cleanText(String s, List<String> warnings, String where) {
         if (suspicious(s)) {
-            warnings.add("Texto vindo dos dados parecia conter instruções e foi tratado apenas como dado (" + where + ").");
+            warnings.add("Source data appeared to contain instructions and was treated as data (" + where + ").");
             return PLACEHOLDER;
         }
         return s;
