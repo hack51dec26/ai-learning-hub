@@ -39,9 +39,9 @@ The session selector obtains the seeded role assignments from Java. Each request
 
 | Role | API-backed pages |
 | --- | --- |
-| Employee | Personal dashboard, employee profile, applicable PIFOR codes |
-| Manager | Direct reports, active and inactive filters, authorized report profiles |
-| Training | Population by Business Unit, HR movement status, configuration, audit |
-| Finance | Own session profile |
+| Employee | Personal compliance, assignments and activity, catalogue, learning paths, requests, certifications, platform access, notifications |
+| Manager | Team compliance and deadlines, direct reports, assignments and recommendations, catalogue, approvals, notifications |
+| Training | Population by Business Unit, executive KPIs and CSV exports, catalogue management, approvals, certification validation, provider imports and diagnostics, IFCAM runs, notifications, HR movement status, configuration and audit |
+| Finance | Approval queue, notifications, own session profile |
 
-The [HTTP adapter](src/data/gateway.ts) maps the [published API contract](../docs/openapi.yaml). Training progress, catalogue, approvals, and provider reporting depend on their corresponding Java endpoints.
+The [HTTP adapter](src/data/gateway.ts) maps the [published API contract](../docs/openapi.yaml). The assistant sends questions to Java for Employee, Manager and Training sessions. Java supplies the answer and, when the optional local model is enabled, an additional explanation. The notification list refreshes when the Java WebSocket delivers a notification.
