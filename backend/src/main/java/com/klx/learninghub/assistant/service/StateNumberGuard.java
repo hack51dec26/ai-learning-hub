@@ -2,6 +2,7 @@ package com.klx.learninghub.assistant.service;
 
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -28,8 +29,8 @@ final class StateNumberGuard {
     private static final Set<String> COUNT_KEYS = Set.of("count", "total", "matchingcount", "pendingcount");
     private static final Set<String> STATE_KEYS = Set.of("status", "estado");
 
-    private static final String STATE_WORD = "(non[- ]?compliant|n[ãa]o[- ]conforme[s]?|at risk|em risco|em atraso|(?<!non-)(?<!non )(?<!n[ãa]o )compliant|(?<!n[ãa]o )conforme[s]?)";
-    private static final Pattern NUMBER_THEN_STATE = Pattern.compile("(?<![\\w.,])(\\d+)(?![\\d.,]?\\d*%)\\s+(?:[\\p{L}()\\-]+\\s+){0,3}?" + STATE_WORD, Pattern.CASE_INSENSITIVE);
+    private static final String STATE_WORD = "(non[- ]?compliant|n[ãa]o[- ]conforme[s]?|at risk|em risco|em atraso|overdue|(?<!non-)(?<!non )(?<!n[ãa]o )compliant|(?<!n[ãa]o )conforme[s]?)";
+    private static final Pattern NUMBER_THEN_STATE = Pattern.compile("(?<![\\w.,])(\\d+)(?![\\d.,]?\\d*%)(?!\\s*(?:days?|dias?|weeks?|months?)\\b)\\s+(?:[\\p{L}()\\-]+\\s+){0,3}?" + STATE_WORD, Pattern.CASE_INSENSITIVE);
     private static final Pattern STATE_THEN_NUMBER = Pattern.compile(STATE_WORD + "\\s*[:=(]\\s*(\\d+)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern LATE_PHRASE = Pattern.compile("(?i)em atraso h[áa] (\\d+)");
 
@@ -77,8 +78,27 @@ final class StateNumberGuard {
                 walk(v, out);
             }
         } else if (n.isArray()) {
+            // uma lista de itens com estado também «diz» quantos há em cada estado (por exemplo 1 pendente ainda dentro do prazo = 1 Compliant)
+            java.util.Map<State, Long> perState = new java.util.EnumMap<>(State.class);
+            for (JsonNode item : n) {
+                if (item.isObject()) {
+                    for (String k : List.of("compliance", "estado", "status")) {
+                        JsonNode v = item.get(k);
+                        if (v != null && v.isString() && isStateLabel(v.asString())) {
+                            perState.merge(stateOf(v.asString()), 1L, Long::sum);
+                            break;
+                        }
+                    }
+                }
+            }
+            perState.forEach((st, count) -> out.add(count + "|" + st));
             n.forEach(c -> walk(c, out));
         }
+    }
+
+    private static boolean isStateLabel(String v) {
+        String x = v.trim().toLowerCase(Locale.ROOT).replace('_', ' ').replace('-', ' ');
+        return x.equals("compliant") || x.equals("at risk") || x.equals("non compliant");
     }
 
     private static final Pattern NEGATION = Pattern.compile("(?i)\\b(n[ãa]o|nenhum\\w*|ningu[ée]m|sem|nem|no|none|nobody)\\b(?:\\W+\\w+){0,3}\\W*$");
@@ -152,7 +172,7 @@ final class StateNumberGuard {
 
     static State stateOf(String word) {
         String w = word.toLowerCase(Locale.ROOT).replace('ã', 'a');
-        if (w.contains("non") || w.contains("nao") || w.contains("atraso")) {
+        if (w.contains("non") || w.contains("nao") || w.contains("atraso") || w.contains("overdue")) {
             return State.NON_COMPLIANT;
         }
         if (w.contains("risk") || w.contains("risco")) {

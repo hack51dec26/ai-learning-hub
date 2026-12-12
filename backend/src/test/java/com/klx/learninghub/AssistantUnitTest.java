@@ -378,4 +378,28 @@ class AssistantUnitTest {
         }
         assertThat(st).isNotNull();
     }
+
+    @Test
+    void umaListaComEstadosDizQuantosHaEmCadaEstado() throws Exception {
+        var mapper = new tools.jackson.databind.ObjectMapper();
+        Class<?> g = Class.forName("com.klx.learninghub.assistant.service.StateNumberGuard");
+        Method m = g.getDeclaredMethod("consistent", String.class, tools.jackson.databind.JsonNode.class);
+        m.setAccessible(true);
+        var facts = mapper.readTree("{\"pendingCount\":9,\"overdueCount\":7,\"atRiskCount\":1,\"pending\":[{\"compliance\":\"NON_COMPLIANT\"},{\"compliance\":\"AT_RISK\"},{\"compliance\":\"COMPLIANT\"}]}");
+        // a lista tem 1 item Compliant: «1 Compliant» é verdade, mesmo sem um campo de contagem com esse nome
+        assertThat((boolean) m.invoke(null, "Tem 9 pendentes: 7 em atraso, 1 At Risk e 1 Compliant.", facts)).isTrue();
+        assertThat((boolean) m.invoke(null, "Tem 3 Compliant.", facts)).isFalse();
+    }
+
+    @Test
+    void guardaTambemConheceOverdueEmIngles() throws Exception {
+        var mapper = new tools.jackson.databind.ObjectMapper();
+        Class<?> g = Class.forName("com.klx.learninghub.assistant.service.StateNumberGuard");
+        Method m = g.getDeclaredMethod("consistent", String.class, tools.jackson.databind.JsonNode.class);
+        m.setAccessible(true);
+        var facts = mapper.readTree("{\"pendingCount\":9,\"overdueCount\":7,\"atRiskCount\":1}");
+        assertThat((boolean) m.invoke(null, "The cause is 7 overdue requirements and 1 At Risk.", facts)).isTrue();
+        assertThat((boolean) m.invoke(null, "You have 9 overdue requirements.", facts)).isFalse();   // 9 são as pendentes, não as em atraso
+        assertThat((boolean) m.invoke(null, "The earliest one is 5 days overdue.", facts)).isTrue();   // dias de atraso não são uma contagem de requisitos
+    }
 }

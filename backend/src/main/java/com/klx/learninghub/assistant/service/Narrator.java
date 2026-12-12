@@ -76,8 +76,12 @@ public class Narrator {
                 return new Explanation(null, "EMPTY");
             }
             String t = text.trim();
-            if (!grounded(t, factsJson) || SafeText.suspicious(t) || contradictsAvailability(t, facts) || inventsTrend(t, factsJson) || !StateNumberGuard.consistent(t, json.readTree(factsJson)) || names.leaks(t, factsJson)) {
-                log.info("Explicação do modelo descartada (não fundamentada nos factos)");
+            String why = !grounded(t, factsJson) ? "número/data/URL fora dos factos" : SafeText.suspicious(t) ? "parece instrução" : contradictsAvailability(t, facts) ? "diz «indisponível» com valor existente"
+                    : inventsTrend(t, factsJson) ? "tendência inventada" : !StateNumberGuard.consistent(t, json.readTree(factsJson)) ? "número ligado a estado errado"
+                    : names.leaks(t, factsJson) ? "nome de pessoa fora dos factos" : null;
+            if (why != null) {
+                log.info("Explicação do modelo descartada: {}", why);
+                log.debug("Texto descartado: {}", t);
                 return new Explanation(null, "REJECTED_UNGROUNDED");
             }
             return new Explanation(t, "OK");

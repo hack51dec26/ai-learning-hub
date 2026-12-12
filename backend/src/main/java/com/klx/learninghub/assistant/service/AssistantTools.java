@@ -229,6 +229,7 @@ public final class AssistantTools {
         all.stream().max(java.util.Comparator.comparingLong(EmployeeLine::atRisk).thenComparing(EmployeeLine::fullName, java.util.Comparator.reverseOrder()))
                 .filter(l -> l.atRisk() > 0).ifPresent(l -> m.put("pessoaComMaisObrigacoesEmRisco", Map.of("pessoa", ps.label(l.employeeId(), l.fullName()), "obrigacoesEmRisco", l.atRisk(),
                         "pessoasEmpatadasComEsteValor", all.stream().filter(x -> x.atRisk() == l.atRisk()).count())));
+        m.put("mostrados", Math.min(all.size(), MAX_LINES));   // o tamanho da lista também é um facto: o modelo pode dizê-lo sem o contar
         m.put("equipa", all.stream().limit(MAX_LINES).map(l -> {
             Map<String, Object> p = new LinkedHashMap<>();
             p.put("pessoa", ps.label(l.employeeId(), l.fullName()));

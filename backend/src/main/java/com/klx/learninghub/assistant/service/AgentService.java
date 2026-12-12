@@ -99,8 +99,12 @@ public class AgentService {
             status = "NO_DATA";   // respondeu sem consultar nada: nada do que disser está fundamentado
         } else {
             String t = raw.trim();
-            if (!Narrator.grounded(t, factsJson) || SafeText.suspicious(t) || Narrator.inventsTrend(t, factsJson) || ps.hasUnknownAlias(t) || !consistentWithFacts(t, tools.outputs()) || names.leaks(t, factsJson)) {
-                log.info("Resposta do agente descartada (não fundamentada nas consultas)");
+            String why = !Narrator.grounded(t, factsJson) ? "número/data/URL fora das consultas" : SafeText.suspicious(t) ? "parece instrução" : Narrator.inventsTrend(t, factsJson) ? "tendência inventada"
+                    : ps.hasUnknownAlias(t) ? "alias desconhecido" : !consistentWithFacts(t, tools.outputs()) ? "número/estado não bate com as consultas"
+                    : names.leaks(t, factsJson) ? "nome de pessoa fora das consultas" : null;
+            if (why != null) {
+                log.info("Resposta do agente descartada: {}", why);
+                log.debug("Texto descartado: {}", t);
                 status = "REJECTED_UNGROUNDED";
             } else {
                 status = "OK";
