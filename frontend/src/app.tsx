@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react'
-import { Badge, date, ErrorMessage, Icon, type IconName } from './components/ui'
+import { date, ErrorMessage, Icon, type IconName } from './components/ui'
+import { WorkspaceShell } from './components/workspace-shell'
 import { AppContext } from './data/context'
 import { selectDemoSession } from './data/demo-sessions'
 import { roleNames, type Command, type Gateway, type Provider, type Role, type ScopeFilter, type Session, type Snapshot } from './data/model'
@@ -40,20 +41,18 @@ function routeHash(page: string, params: Record<string, string> = {}) {
 }
 const errorText = (error: unknown) => error instanceof Error ? error.message : 'Ocorreu um erro. Tente novamente.'
 
-export function App({ api }: { api: Gateway }) {
+export function App({ api, onOpenBackend }: { api: Gateway; onOpenBackend?: () => void }) {
   const [session, setSession] = useState<Session>()
   const [data, setData] = useState<Snapshot>()
   const [attempt, setAttempt] = useState(0)
   const [hash, setHash] = useState(window.location.hash)
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
-  const [menu, setMenu] = useState(false)
   const [feedback, setFeedback] = useState<{ success: boolean; message: string }>()
   const [assistant, setAssistant] = useState<{ question?: string; scope?: ScopeFilter }>()
-  const skipTarget = useRef<HTMLElement>(null)
 
   useEffect(() => {
-    const onHash = () => { setHash(window.location.hash); setMenu(false); setFeedback(undefined) }
+    const onHash = () => { setHash(window.location.hash); setFeedback(undefined) }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
@@ -94,7 +93,6 @@ export function App({ api }: { api: Gateway }) {
   function switchRole(role: Role) {
     if (!api.demo || role === session?.role || lock.current) return
     setAssistant(undefined)
-    setMenu(false)
     setFeedback(undefined)
     setData(undefined)
     setSession(selectDemoSession(role))
@@ -150,47 +148,38 @@ export function App({ api }: { api: Gateway }) {
   const params = new URLSearchParams(denied ? '' : query)
   const View = active.view
   const unread = data.notifications.filter(item => !item.read).length
-  const initials = session.name.split(' ').slice(0, 2).map(word => word[0]).join('')
   const openAssistant = (question?: string, scope?: ScopeFilter) => { if (scopedSession.role !== 'Finance') setAssistant({ question, scope }) }
 
   return <AppContext.Provider value={{ api, data, session, busy, run, upload, download, go, params, openAssistant, error: feedback?.success === false ? feedback.message : undefined }}>
-    <a className="skip" href="#content" onClick={event => { event.preventDefault(); skipTarget.current?.focus() }}>Saltar para o conteúdo</a>
-    <div className="app-shell">
-      <aside className={menu ? 'sidebar sidebar-open' : 'sidebar'} id="navigation">
-        <div className="wordmark"><span>KLX</span><strong>Learning Hub</strong></div>
-        <nav className="side-nav" aria-label="Navegação principal">
-          {routes[session.role].map(route => <a key={route.id} href={routeHash(route.id)} aria-current={active.id === route.id && !denied ? 'page' : undefined}
-            onClick={() => { setMenu(false); window.scrollTo({ top: 0 }) }}><Icon name={route.icon} size={19} />{route.label}
-            {route.id === 'approvals' && data.requests.length > 0 && <span className="nav-count">{data.requests.length}</span>}
-          </a>)}
-        </nav>
-        <div className="side-footer">
-          {session.role !== 'Finance' && <button className="assistant-button" onClick={() => openAssistant()}><Icon name="spark" size={18} /> Assistente KLX <Icon name="arrow" size={16} /></button>}
-          <div className="sidebar-profile"><span className="avatar">{initials}</span><div><strong>{session.name}</strong><small>{roleNames[session.role]}{api.demo && " · Sessão demo"}</small></div></div>
-        </div>
-      </aside>
-      <div className="workspace">
-        <header className="topbar">
-          <div className="breadcrumb">
-            <button type="button" aria-label={menu ? 'Fechar menu' : 'Abrir menu'} className="icon-btn menu-toggle" aria-expanded={menu} aria-controls="navigation" onClick={() => setMenu(!menu)}><Icon name="menu" /></button>
-            <span className="crumb-home">Learning Hub</span><Icon name="chevron" size={14} /><strong>{denied ? 'Acesso indisponível' : active.label}</strong>
-          </div>
-          <div className="topbar-actions">
-            <span className="reference"><Icon name="calendar" size={16} /><span>Referência <strong>{date(data.referenceDate)}</strong></span></span>
-            {api.demo && <label className="role-picker"><span>Ver como <span className="demo-label">(demo)</span></span>
-              <select aria-label="Ver como (demo)" disabled={busy} value={session.role} onChange={event => switchRole(event.target.value as Role)}>
-                {Object.entries(roleNames).map(([role, name]) => <option key={role} value={role}>{name}</option>)}
-              </select></label>}
-            <a className="icon-btn bell" href={routeHash('notifications')} aria-label={unread ? `Notificações, ${unread} por ler` : 'Notificações'}
-              aria-current={active.id === 'notifications' ? 'page' : undefined}><Icon name="bell" size={21} />{unread > 0 && <i />}</a>
-          </div>
-        </header>
-        <main className="main" id="content" ref={skipTarget} tabIndex={-1}>
-          {denied ? <><h1>Acesso indisponível</h1><p>Esta página não está disponível nesta sessão.</p>
-            <button className="btn primary" onClick={() => go(allowed[0].id)}>Voltar ao painel</button></> : <View key={session.role + ':' + active.id} />}
-        </main>
-      </div>
-    </div>
+    <WorkspaceShell
+      title={denied ? 'Acesso indisponível' : active.label}
+      profile={{ name: session.name, caption: roleNames[session.role] + (api.demo ? ' · Sessão demo' : '') }}
+      navigation={close => routes[session.role].map(route => <a key={route.id} href={routeHash(route.id)}
+        aria-current={active.id === route.id && !denied ? 'page' : undefined}
+        onClick={() => { close(); window.scrollTo({ top: 0 }) }}><Icon name={route.icon} size={19} />{route.label}
+        {route.id === 'approvals' && data.requests.length > 0 && <span className="nav-count">{data.requests.length}</span>}
+      </a>)}
+      footer={<>
+        {session.role !== 'Finance' && <button className="assistant-button" onClick={() => openAssistant()}>
+          <Icon name="spark" size={18} /> Assistente KLX <Icon name="arrow" size={16} />
+        </button>}
+        {onOpenBackend && <button className="assistant-button" onClick={onOpenBackend}>
+          <Icon name="sync" size={18} /> Dados da API <Icon name="arrow" size={16} />
+        </button>}
+      </>}
+      actions={<>
+        <span className="reference"><Icon name="calendar" size={16} /><span>Referência <strong>{date(data.referenceDate)}</strong></span></span>
+        {api.demo && <label className="role-picker"><span>Ver como <span className="demo-label">(demo)</span></span>
+          <select aria-label="Ver como (demo)" disabled={busy} value={session.role} onChange={event => switchRole(event.target.value as Role)}>
+            {Object.entries(roleNames).map(([role, name]) => <option key={role} value={role}>{name}</option>)}
+          </select></label>}
+        <a className="icon-btn bell" href={routeHash('notifications')} aria-label={unread ? `Notificações, ${unread} por ler` : 'Notificações'}
+          aria-current={active.id === 'notifications' ? 'page' : undefined}><Icon name="bell" size={21} />{unread > 0 && <i />}</a>
+      </>}
+    >
+      {denied ? <><h1>Acesso indisponível</h1><p>Esta página não está disponível nesta sessão.</p>
+        <button className="btn primary" onClick={() => go(allowed[0].id)}>Voltar ao painel</button></> : <View key={session.role + ':' + active.id} />}
+    </WorkspaceShell>
     {assistant && <Assistant initial={assistant.question} scope={assistant.scope} onClose={() => setAssistant(undefined)} />}
     {feedback && <div className={`toast ${feedback.success ? '' : 'toast-error'}`} role={feedback.success ? 'status' : 'alert'}>
       <Icon name={feedback.success ? 'check' : 'alert'} size={18} />{feedback.message}
