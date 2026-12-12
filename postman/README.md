@@ -5,6 +5,7 @@
 | `KLX-Learning-Hub-Fase1.postman_collection.json` | 34 pedidos com testes (65 asserções): sessão/RBAC, parâmetros, auditoria |
 | `KLX-Learning-Hub-Fase2.postman_collection.json` | 27 pedidos (50 asserções): pessoas, identidade, hierarquia, movimentos. A pasta 2 altera dados: depois `scripts/baseline.sh restore` |
 | `KLX-Learning-Hub-Fase3.postman_collection.json` | 26 pedidos (54 asserções): catálogo, importação dos 3 extratos (duas vezes), plataformas. Os uploads leem `data/`: defina *Settings → General → Working directory* = raiz do repositório. Depois `scripts/baseline.sh restore` |
+| `KLX-Learning-Hub-Fase4.postman_collection.json` | 19 pedidos (38 asserções): estado e obrigações, equipa, empresa/BU, recalculação e parâmetros (AT05). Cria estados persistidos: depois `scripts/baseline.sh restore` |
 | `KLX-Learning-Hub-local.postman_environment.json` | `baseUrl` e os e-mails das sessões demo |
 
 ## Importar no Postman

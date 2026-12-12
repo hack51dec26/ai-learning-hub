@@ -47,6 +47,7 @@ public class CatalogService {
     private static final long COURSE_ID_LOCK = 7001L;
 
     private final CourseRepository courses;
+    private final com.klx.learninghub.catalog.repository.PiforCourseMappingRepository piforMappings;
     private final AuditService audit;
     private final CurrentSession currentSession;
     private final EntityManager em;
@@ -92,6 +93,27 @@ public class CatalogService {
     public Map<String, String> courseIdsByContentId(Provider provider) {
         Map<String, String> map = new HashMap<>();
         courses.findContentIds(provider).forEach(r -> map.put((String) r[0], (String) r[1]));
+        return map;
+    }
+
+    public record PiforMapping(String piforCode, String courseId, int initialDeadlineDays) {
+    }
+
+    public record CourseFact(String courseId, String title, java.math.BigDecimal durationHours, boolean active) {
+    }
+
+    /** Mapeamento código PIFOR → curso e prazo inicial (sintético, FD 3.9). */
+    @Transactional(readOnly = true)
+    public Map<String, PiforMapping> piforMappings() {
+        Map<String, PiforMapping> map = new HashMap<>();
+        piforMappings.findAll().forEach(m -> map.put(m.getPiforCode(), new PiforMapping(m.getPiforCode(), m.getCourse().getCourseId(), m.getInitialDeadlineDays())));
+        return map;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, CourseFact> courseFacts() {
+        Map<String, CourseFact> map = new HashMap<>();
+        courses.findAll().forEach(c -> map.put(c.getCourseId(), new CourseFact(c.getCourseId(), c.getTitle(), c.getDurationHours(), c.isActive())));
         return map;
     }
 

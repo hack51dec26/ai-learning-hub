@@ -110,6 +110,16 @@ Fase 3:
 | `GET /api/activity`, `GET /api/activity/summary` | escopo por role / TRAINING | atividade normalizada e totais por fornecedor |
 | `GET /api/platform-access/me`, `.../employees/{id}`, `GET /api/platform-access` | escopo por role / TRAINING | associação por atividade vs. acesso (Active/Inactive/Unknown) |
 
+Fase 4:
+
+| Endpoint | Role | Função |
+|---|---|---|
+| `GET /api/compliance/me`, `GET /api/compliance/employees/{id}` | próprio / MANAGER (subordinados diretos) / TRAINING | estado da pessoa e obrigações com prazo, estado de formação e conformidade |
+| `GET /api/compliance/employees?status&businessUnit&internal` | TRAINING, MANAGER | lista paginada com estado por pessoa |
+| `GET /api/compliance/team` | MANAGER | contagens, três taxas e pessoas em risco da equipa |
+| `GET /api/compliance/summary?businessUnit&internal`, `GET /api/compliance/trainings` | TRAINING | empresa, por BU (com `Unknown`) e por curso |
+| `POST /api/compliance/recalculate` | TRAINING | materializa obrigações e estados e deteta transições (idempotente) |
+
 Exemplo (IFCAM): `curl -H 'X-Session-Email: pedro.almeida.luar.00030@example.invalid' -H 'X-Session-Role: TRAINING' -F 'file=@data/20261118_Extract_IFCAM - Copia.csv' localhost:8080/api/imports/ifcam`.
 Depois de importar, `scripts/baseline.sh restore` repõe o estado inicial.
 

@@ -108,6 +108,18 @@ public class HierarchyService {
                 .toList();
     }
 
+    /** Ids dos subordinados diretos válidos (todos, ativos ou não). */
+    @Transactional(readOnly = true)
+    public Set<Long> directReportIds(Long managerId) {
+        Set<Long> ids = new HashSet<>();
+        graph().managerOf().forEach((emp, mgr) -> {
+            if (mgr.equals(managerId)) {
+                ids.add(emp);
+            }
+        });
+        return ids;
+    }
+
     @Transactional(readOnly = true)
     public boolean isDirectReport(Long managerId, Long employeeId) {
         return managerId.equals(graph().managerOf().get(employeeId));

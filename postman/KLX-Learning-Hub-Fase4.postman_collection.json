@@ -1,0 +1,848 @@
+{
+  "info": {
+    "_postman_id": "7f1ec3e6-c392-437b-9434-0e870e1e1910",
+    "name": "KLX Learning Hub – Fase 4",
+    "description": "Motor de conformidade (AT04) e recalculação por parâmetros (AT05).\nCria obrigações/estados persistidos (a recalculação): depois `scripts/baseline.sh restore`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Estado e obrigações",
+      "item": [
+        {
+          "name": "Employee: a minha conformidade",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('estado válido', () => pm.expect(['COMPLIANT','AT_RISK','NON_COMPLIANT','UNRESOLVED','NOT_APPLICABLE']).to.include(d.status));",
+                  "pm.test('data de referência 2026-12-10', () => pm.expect(d.referenceDate).to.eql('2026-12-10'));",
+                  "pm.test('prazo vencido sem conclusão é Non-Compliant', () => d.obligations.filter(o => o.daysToTarget < 0 && !o.completedOn).forEach(o => pm.expect(o.compliance).to.eql('NON_COMPLIANT')));",
+                  "pm.test('estado da pessoa Non-Compliant se alguma obrigação o for', () => { if (d.obligations.some(o => o.compliance === 'NON_COMPLIANT')) pm.expect(d.status).to.eql('NON_COMPLIANT'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/compliance/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "compliance",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Employee não vê outra pessoa → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/compliance/employees/30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "compliance",
+                "employees",
+                "30"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Training vê qualquer pessoa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('mesmo colaborador', () => pm.expect(d.employeeId).to.eql(279));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/compliance/employees/279",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "compliance",
+                "employees",
+                "279"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Equipa do manager",
+      "item": [
+        {
+          "name": "Painel da equipa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('78 subordinados diretos, 57 ativos', () => { pm.expect(d.directReports).to.eql(78); pm.expect(d.employees.total).to.eql(57); });",
+                  "pm.test('as cinco categorias somam o total', () => { const e = d.employees; pm.expect(e.compliant+e.atRisk+e.nonCompliant+e.unresolved+e.notApplicable).to.eql(e.total); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/compliance/team",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "compliance",
+                "team"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Lista da equipa (só subordinados)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('57 pessoas', () => pm.expect(d.totalElements).to.eql(57));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/compliance/employees?size=200",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "compliance",
+                "employees"
+              ],
+              "query": [
+                {
+                  "key": "size",
+                  "value": "200"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Manager não vê o resumo da empresa → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/compliance/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "compliance",
+                "summary"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Empresa e BU (Training)",
+      "item": [
+        {
+          "name": "Resumo com as três taxas e bucket Unknown",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('1246 ativos em cinco categorias', () => { const e = d.employees; pm.expect(d.activePeople).to.eql(1246); pm.expect(e.compliant+e.atRisk+e.nonCompliant+e.unresolved+e.notApplicable).to.eql(1246); });",
+                  "pm.test('três taxas distintas, cada uma com numerador e denominador', () => ['obligation','training','employee'].forEach(k => { pm.expect(d.rates[k]).to.have.keys('numerator','denominator','percent','display'); }));",
+                  "pm.test('numeradores e denominadores das BU somam os da empresa', () => ['obligation','training','employee'].forEach(k => { const n = Object.values(d.byBusinessUnit).reduce((a,b)=>a+b[k].numerator,0); const m = Object.values(d.byBusinessUnit).reduce((a,b)=>a+b[k].denominator,0); pm.expect(n).to.eql(d.rates[k].numerator); pm.expect(m).to.eql(d.rates[k].denominator); }));",
+                  "pm.test('Unknown sem denominador mostra N/A (nunca 0%)', () => { const u = d.byBusinessUnit.Unknown; pm.expect(u.employee.denominator).to.eql(0); pm.expect(u.employee.display).to.eql('N/A'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/compliance/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "compliance",
+                "summary"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Filtrar por BU",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('só a BU LCL', () => pm.expect(Object.keys(d.byBusinessUnit)).to.eql(['LCL']));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/compliance/summary?businessUnit=LCL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "compliance",
+                "summary"
+              ],
+              "query": [
+                {
+                  "key": "businessUnit",
+                  "value": "LCL"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Taxa por formação (menos conformes primeiro)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('ordenada pela taxa crescente', () => { const p = d.map(x => x.rate.percent); pm.expect(p).to.eql([...p].sort((a,b)=>a-b)); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/compliance/trainings?limit=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "compliance",
+                "trainings"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "5"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Pessoas Non-Compliant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('todas Non-Compliant', () => d.items.forEach(i => pm.expect(i.status).to.eql('NON_COMPLIANT')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/compliance/employees?status=NON_COMPLIANT&size=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "compliance",
+                "employees"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "NON_COMPLIANT"
+                },
+                {
+                  "key": "size",
+                  "value": "5"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Recalculação e parâmetros (AT05)",
+      "item": [
+        {
+          "name": "Recalcular e persistir estados",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('primeira carga cria tudo', () => pm.expect(d.created).to.eql(d.obligations));",
+                  "pm.collectionVariables.set('obligations', d.obligations);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/compliance/recalculate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "compliance",
+                "recalculate"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Recalcular de novo é idempotente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('nada novo, nada removido, sem transições', () => { pm.expect(d.created).to.eql(0); pm.expect(d.removed).to.eql(0); pm.expect(d.transitions).to.eql(0); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/compliance/recalculate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "compliance",
+                "recalculate"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Avançar a data de referência 1 ano",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/config/reference_date",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "config",
+                "reference_date"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"value\":\"2027-12-10\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Estados ressincronizados (transições detetadas)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('data nova', () => pm.expect(d.referenceDate).to.eql('2027-12-10'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/compliance/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "compliance",
+                "summary"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Restaurar a data por defeito",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/config/reference_date/reset",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "config",
+                "reference_date",
+                "reset"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Voltou ao resultado inicial",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('data 2026-12-10', () => pm.expect(d.referenceDate).to.eql('2026-12-10'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/compliance/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "compliance",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Janela curta maior (30 dias)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/config/warning_window_short_days",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "config",
+                "warning_window_short_days"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"value\":30}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Restaurar a janela",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/config/warning_window_short_days/reset",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "config",
+                "warning_window_short_days",
+                "reset"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Employee não recalcula → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/compliance/recalculate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "compliance",
+                "recalculate"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "obligations",
+      "value": ""
+    }
+  ]
+}

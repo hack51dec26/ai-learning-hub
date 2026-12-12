@@ -32,6 +32,11 @@ public class ActivePopulationService {
     public record BuCount(String businessUnit, long total, long internal, long external) {
     }
 
+    /** Facto de uma pessoa ativa, sem expor a entidade (para o motor de conformidade e outros módulos). */
+    public record PersonFact(Long employeeId, String fullName, String email, String businessUnit, boolean internal,
+                             String hrRole, LocalDate entryDate, LocalDate internalizationDate, Long managerId) {
+    }
+
     public record Population(LocalDate referenceDate, long total, long internal, long external, List<BuCount> byBusinessUnit) {
     }
 
@@ -49,6 +54,15 @@ public class ActivePopulationService {
     @Transactional(readOnly = true)
     public List<Employee> activeOnReferenceDate() {
         return employees.findActiveOn(config.referenceDate());
+    }
+
+    /** Pessoas ativas na data de referência (BU nula = sem BU primária suportada). */
+    @Transactional(readOnly = true)
+    public List<PersonFact> activeFacts() {
+        return employees.findActiveOn(config.referenceDate()).stream().map(e -> new PersonFact(e.getEmployeeId(), e.getFullName(),
+                e.getPrimaryEmail(), e.getPrimaryBu() == null ? null : e.getPrimaryBu().getBuCode(),
+                e.getEmployeeType() == EmployeeType.INTERNAL, e.getHrRole(), e.getEntryDate(), e.getInternalizationDate(),
+                e.getManager() == null ? null : e.getManager().getEmployeeId())).toList();
     }
 
     /** Ids das pessoas ativas na data de referência (para outros módulos, sem expor a entidade). */

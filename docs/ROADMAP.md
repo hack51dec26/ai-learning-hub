@@ -129,7 +129,7 @@ upload `POST /api/imports/{provider}`, consulta de lotes/diagnósticos/atividade
 datas IFCAM sem fuso interpretam-se em UTC e as do LinkedIn em hora do Pacífico (PST/PDT); o ExternalId IFCAM só corrobora (conflito com o email → `AMBIGUOUS`); só Training vê linhas por resolver.
 **Fica para a Fase 8:** a sugestão de cursos assistida por IA (AT10) e a pesquisa semântica do catálogo.
 
-### Fase 4 — Motor de compliance (AT04) e parâmetros (AT05)
+### Fase 4 — Motor de compliance (AT04) e parâmetros (AT05) ✅ concluída
 **Objetivo:** o coração do produto; tudo o que é dashboard e IA depende daqui.
 
 - `ObligationService`: gera obrigações para cada pessoa ativa com BU suportada (PIFOR → curso pelo mapeamento + prazo = menor `End of registration`, senão internalização/entrada + 30 dias) e funde com as atribuições obrigatórias (menor `target_date`); certificações validadas e relevantes viram obrigações separadas.
@@ -140,7 +140,16 @@ datas IFCAM sem fuso interpretam-se em UTC e as do LinkedIn em hora do Pacífico
 - Recalculação ao mudar parâmetros/data (AT05) sem apagar auditoria, aprovações nem notificações; "restaurar defaults" reproduz a baseline.
 
 **Testes:** tabela de casos de limite (D-16, D-15, D, D+1, 20 h vs 20,01 h), precedência de estados, BU em falta → `Unresolved`, avançar a data numa cópia isolada.
-**Pronto quando:** os cenários do AT04 passam e a mesma entrada com a mesma data dá sempre o mesmo resultado.
+**Pronto quando:** os cenários do AT04 passam e a mesma entrada com a mesma data dá sempre o mesmo resultado. ✅
+
+**Entregue:** `ComplianceRules` (regras puras: estado de formação, conformidade por obrigação/certificação, estado da pessoa), `ComplianceEngine` (gera as obrigações PIFOR + atribuições + certificações e aplica as regras),
+`ComplianceReports` (as três taxas, por BU com bucket `Unknown`, por curso), `ComplianceQueryService` + `ComplianceController` (`/api/compliance/{me, employees/{id}, employees, team, summary, trainings, recalculate}` com escopo no servidor via `EmployeeAccess`),
+`ObligationSyncService` (materializa `training_obligation` e `obligation_status_state`, deteta transições, ressincroniza ao mudar um parâmetro se já houver estado). 111 testes no total (25 novos); coleção Postman da Fase 4 (19 pedidos, 38 asserções).
+**Decisões:** a API calcula sempre a partir dos factos (nunca lê estado persistido, logo nunca está desatualizada); o estado persistido existe para as transições do AT06 e `last_notified_status` nasce igual ao estado, por isso a primeira carga não notifica;
+as tabelas só são preenchidas quando alguém chama `recalculate` (a baseline continua com 0 linhas); PIFOR só abrange pessoas com BU primária (sem ela ficam `Unresolved`, a menos que haja uma obrigação vencida conhecida);
+conclusão sem qualquer data não conta; só entram certificações validadas e relevantes, e uma renovação validada substitui a anterior.
+**Resultados reais (referência 2026-12-10):** 1246 ativos = 14 Compliant, 19 At Risk, 1211 Non-Compliant, 2 Unresolved sobre a baseline (sem atividade importada); com os 3 extratos importados: 30/20/1194/2 e taxas de obrigação 9,58%, formação 9,34%, pessoa 4,02%.
+Os valores baixos vêm dos dados sintéticos (mapeamento PIFOR→curso inventado e prazos de 2024), não do motor.
 
 ### Fase 5 — Fluxos de negócio (AT01, AT08, AT09, AT17, AT06)
 - **Atribuições (AT01):** em lote por pessoa/BU/cargo, manager para subordinados diretos, recomendação (aceitar uma ou todas), inscrição voluntária em cursos gratuitos ativos; obrigatória exige `target_date`; nada de recomendação/voluntário no denominador.
@@ -219,7 +228,7 @@ Com 1–2 pessoas, cortar pela ordem: IA avançada e exportações > dashboards 
 
 ## 8. Próximo passo imediato
 
-**Fase 4** (motor de compliance e parâmetros: AT04, AT05).
+**Fase 5** (fluxos de negócio: atribuições AT01, certificações AT08, aprovações AT09, trilhas AT17, notificações AT06).
 
 ## 9. Ideias para o futuro (se houver tempo)
 

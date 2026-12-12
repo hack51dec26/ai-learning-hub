@@ -64,6 +64,13 @@ public class ConfigService {
         return value(key).asString();
     }
 
+    /** O valor atual difere do valor por defeito (baseline)? */
+    @Transactional(readOnly = true)
+    public boolean isModified(ConfigKey key) {
+        AppConfig c = find(key.key());
+        return !c.getValue().equals(c.getDefaultValue());
+    }
+
     private JsonNode value(ConfigKey key) {
         return find(key.key()).getValue();
     }
