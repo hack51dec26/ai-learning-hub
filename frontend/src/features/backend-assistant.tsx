@@ -8,14 +8,14 @@ const suggestions: Record<ApiSession['role'], string[]> = {
   FINANCE: [],
 }
 
-export function BackendAssistant({ session, onClose }: { session: ApiSession; onClose: () => void }) {
-  return <AssistantChat onClose={onClose} suggestions={suggestions[session.role]}
+export function BackendAssistant({ session, open, onClose }: { session: ApiSession; open: boolean; onClose: () => void }) {
+  return <AssistantChat open={open} onClose={onClose} suggestions={suggestions[session.role]} questionLimit={500}
     description="Ask about training, deadlines and metrics available to your role."
     onAsk={async (question, signal) => {
       const result = await learningHubApi.ask(session, question, signal)
-      if (typeof result?.answer !== 'string') throw new Error('The assistant returned an unexpected response.')
-      return result.explanation?.status === 'OK' && result.explanation.text
-        ? result.answer + '\n\n' + result.explanation.text
-        : result.answer
+      if (typeof result?.answer !== 'string' || !result.answer.trim()) {
+        throw new Error('The assistant returned an unexpected response.')
+      }
+      return result
     }} />
 }

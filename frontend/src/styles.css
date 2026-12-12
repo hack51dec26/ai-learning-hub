@@ -295,14 +295,22 @@ input[type="file"] { padding: 6px; }
 .dialog-body { padding: 16px 18px 21px; }
 .dialog-body > p + p { margin-top: 8px; }
 .dialog-body > p + .form-actions { margin-top: 16px; }
-.assistant-suggestions { display: grid; gap: 6px; margin: 13px 0; }
+.assistant-panel[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+.assistant-panel .dialog-body { display: flex; flex-direction: column; min-height: 0; padding: 0; }
+.chat-thread { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 18px; }
+.assistant-suggestions { display: grid; gap: 6px; margin-top: 13px; }
 .assistant-suggestions button { justify-content: space-between; text-align: left; }
-.chat { display: grid; gap: 9px; }
+.chat { display: grid; gap: 16px; }
 .chat-turn { display: grid; gap: 5px; }
 .chat-question, .chat-answer { padding: 8px 12px; border-radius: 10px; width: fit-content; max-width: 95%; overflow-wrap: anywhere; white-space: pre-wrap; font-size: .9rem; }
 .chat-question { justify-self: end; background: var(--brand); color: var(--button-text); }
 .chat-answer { background: var(--neutral-bg); }
-.chat-form { display: flex; gap: 8px; margin-top: 12px; }
+.chat-details, .chat-warnings { font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; }
+.chat-details { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.chat-details summary { color: var(--ink); cursor: pointer; font-weight: 700; }
+.chat-details ul, .chat-details ol, .chat-warnings { margin: 6px 0 0; padding-inline-start: 20px; }
+.chat-details li + li { margin-top: 6px; }
+.chat-form { display: flex; gap: 8px; padding: 12px 18px; padding-bottom: max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
 .toast { position: fixed; z-index: 9; right: 15px; bottom: 15px; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 30px); background: var(--hero-action); color: #fff; padding: 10px 12px; border-radius: 10px; box-shadow: 0 6px 24px #17292327; }
 .toast-error { background: var(--red-bg); color: var(--red); }
 .toast button { width: 29px; height: 29px; }

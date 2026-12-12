@@ -407,7 +407,7 @@ export function BackendApp() {
       <Icon name={pages[id].icon} size={19} />{id === 'requests' && session?.role === 'EMPLOYEE' ? 'My requests' : pages[id].label}
       {id === 'requests' && !!pending.value?.length && <span className="nav-count" title="Requests awaiting your decision">{count(pending.value.length)}</span>}
     </a>)}
-    footer={canUseAssistant && <button className="assistant-button" onClick={() => setAssistantOpen(true)}>
+    footer={canUseAssistant && <button className="assistant-button" aria-haspopup="dialog" onClick={() => setAssistantOpen(true)}>
       <Icon name="spark" size={18} /> KLx Assistant <Icon name="arrow" size={16} />
     </button>}
     actions={session && <>
@@ -425,7 +425,7 @@ export function BackendApp() {
           {users.value?.map(user => <option key={sessionKey(user)} value={sessionKey(user)}>{apiRoleName(user.role)} · {user.fullName}</option>)}
         </select>
       </label>
-      {canUseAssistant && <button type="button" className="icon-btn assistant-mobile" aria-label="KLx Assistant"
+      {canUseAssistant && <button type="button" className="icon-btn assistant-mobile" aria-label="KLx Assistant" aria-haspopup="dialog"
         onClick={() => setAssistantOpen(true)}><Icon name="spark" size={20} /></button>}
     </>}
   >
@@ -434,7 +434,7 @@ export function BackendApp() {
         {users.value ? <Empty>The API did not return any access sessions.</Empty> : <Loading {...users} />}
       </Card></>}
   </WorkspaceShell>
-  {canUseAssistant && assistantOpen && <BackendAssistant key={sessionKey(session)} session={session}
+  {canUseAssistant && <BackendAssistant key={sessionKey(session)} session={session} open={assistantOpen}
     onClose={() => setAssistantOpen(false)} />}
   </>
 }

@@ -75,6 +75,8 @@ export interface Kpis {
   coverage: { provider: string; records: number; firstActivity: string | null; lastActivity: string | null; note: string }[]
 }
 export interface AssistantAnswer {
-  answer: string; sources: string[]; suggestedFollowUps: string[]
+  answer: string; refused: boolean; referenceDate: string | null
+  sources: string[]; suggestedFollowUps: string[]; warnings: string[]
+  prioritizedActions: { priority: number; code: string; title: string; reason: string; suggestedStep: string }[]
   explanation: { text: string | null; status: string } | null
 }
