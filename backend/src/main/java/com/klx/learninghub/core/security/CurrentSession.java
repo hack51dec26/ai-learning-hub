@@ -23,6 +23,6 @@ public class CurrentSession {
     }
 
     public Session require() {
-        return get().orElseThrow(() -> new ApiException.Unauthorized("Sessão necessária."));
+        return get().orElseThrow(() -> new ApiException.Unauthorized("An access session is required."));
     }
 }

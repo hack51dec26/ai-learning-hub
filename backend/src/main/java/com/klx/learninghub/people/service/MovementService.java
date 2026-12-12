@@ -48,7 +48,7 @@ public class MovementService {
     }
 
     public record MovementView(String movementId, String scenario, LocalDate effectiveDate, String state,
-                               Instant appliedAt, Long employeeId) {
+                               Instant appliedAt, Long employeeId, String employeeName, List<String> changedFields) {
     }
 
     private final EmployeeMovementRepository movements;
@@ -68,7 +68,12 @@ public class MovementService {
         return movements.findAllByOrderByMovementIdAsc().stream().map(m -> new MovementView(
                 m.getMovementId(), m.getScenario(), m.getEffectiveDate(),
                 m.getAppliedAt() != null ? "APPLIED" : m.getEffectiveDate().isAfter(ref) ? "NOT_YET_EFFECTIVE" : "PENDING",
-                m.getAppliedAt(), m.getEmployee() == null ? null : m.getEmployee().getEmployeeId())).toList();
+                m.getAppliedAt(), m.getEmployee() == null ? null : m.getEmployee().getEmployeeId(),
+                m.getEmployee() != null ? m.getEmployee().getFullName()
+                        : java.util.Objects.toString(m.getAfterJson().getOrDefault("Full Name", m.getBeforeJson().get("Full Name")), null),
+                m.getAfterJson().entrySet().stream()
+                        .filter(e -> !java.util.Objects.equals(e.getValue(), m.getBeforeJson().get(e.getKey())))
+                        .map(Map.Entry::getKey).sorted().toList())).toList();
     }
 
     /** Aplica todos os movimentos elegíveis. Repetir a chamada não altera nada. */
@@ -80,7 +85,7 @@ public class MovementService {
 
     public Result apply(String movementId) {
         if (!movements.existsById(movementId)) {
-            throw new ApiException.NotFound("Movimento inexistente: " + movementId);
+            throw new ApiException.NotFound("HR movement not found: " + movementId);
         }
         return applyOne(movementId, config.referenceDate());
     }
@@ -97,7 +102,7 @@ public class MovementService {
 
     private Result doApply(String movementId, LocalDate ref) {
         EmployeeMovement m = movements.lockById(movementId)
-                .orElseThrow(() -> new ApiException.NotFound("Movimento inexistente: " + movementId));
+                .orElseThrow(() -> new ApiException.NotFound("HR movement not found: " + movementId));
         Long linked = m.getEmployee() == null ? null : m.getEmployee().getEmployeeId();
         if (m.getAppliedAt() != null) {
             return new Result(movementId, m.getScenario(), Status.ALREADY_APPLIED, "Já aplicado em " + m.getAppliedAt() + ".", linked);
@@ -169,7 +174,7 @@ public class MovementService {
             var r = identity.resolve(m.getEmployeeEmailBefore());
             if (!r.found()) {
                 throw new ApiException.BusinessRule("MOVEMENT_IDENTITY_UNRESOLVED",
-                        "Identidade " + r.status() + " para '" + m.getEmployeeEmailBefore() + "'; movimento não aplicado.");
+                        "Identity " + r.status() + " for '" + m.getEmployeeEmailBefore() + "'. The HR movement was not applied.");
             }
             return employees.findById(r.employeeId()).orElseThrow();
         }
@@ -180,7 +185,7 @@ public class MovementService {
                 return employees.findById(r.employeeId()).orElseThrow();   // já existe: apenas fica ligado, não duplica
             }
             if (r.status() == IdentityResolver.Status.AMBIGUOUS) {
-                throw new ApiException.BusinessRule("MOVEMENT_IDENTITY_AMBIGUOUS", "O email '" + email + "' identifica mais de uma pessoa.");
+                throw new ApiException.BusinessRule("MOVEMENT_IDENTITY_AMBIGUOUS", "The email address '" + email + "' matches more than one employee.");
             }
         }
         return null;
@@ -209,7 +214,7 @@ public class MovementService {
     private Object applyEmail(Employee e, String newEmail, String movementId) {
         String old = e.getPrimaryEmail();
         if (newEmail == null) {
-            throw new ApiException.BusinessRule("MOVEMENT_INVALID_VALUE", "Email K Lx não pode ficar vazio.");
+            throw new ApiException.BusinessRule("MOVEMENT_INVALID_VALUE", "KLx email is required.");
         }
         String normalized = newEmail.toLowerCase(Locale.ROOT);
         if (old != null && old.equalsIgnoreCase(normalized)) {
@@ -220,7 +225,7 @@ public class MovementService {
                 && (e.getEmployeeId() == null || !r.candidates().equals(Set.of(e.getEmployeeId())));
         if (takenByOther) {
             throw new ApiException.BusinessRule("MOVEMENT_EMAIL_CONFLICT",
-                    "O email '" + normalized + "' já identifica outra pessoa; movimento não aplicado.");
+                    "The email address '" + normalized + "' belongs to another employee. The HR movement was not applied.");
         }
         if (old != null && !aliases.existsById(old.toLowerCase(Locale.ROOT))) {
             EmployeeEmailAlias alias = new EmployeeEmailAlias();
@@ -242,7 +247,7 @@ public class MovementService {
             return old;
         }
         BusinessUnit bu = resolveBu(raw).orElseThrow(() -> new ApiException.BusinessRule("MOVEMENT_UNKNOWN_BU",
-                "BU desconhecida '" + raw + "' (nem alias documentado); movimento não aplicado."));
+                "Unknown business unit '" + raw + "'. No matching alias was found and the HR movement was not applied."));
         e.setPrimaryBu(bu);
         e.setPrimaryBuRaw(raw);
         return old;
@@ -279,7 +284,7 @@ public class MovementService {
         for (Employee cur = newManager; cur != null; cur = cur.getManager()) {
             if (e.getEmployeeId() != null && e.getEmployeeId().equals(cur.getEmployeeId())) {
                 throw new ApiException.BusinessRule("MOVEMENT_MANAGER_CYCLE",
-                        "A mudança de gestor criaria um ciclo (ou auto-ligação); movimento não aplicado.");
+                        "The manager change would create a reporting cycle. The HR movement was not applied.");
             }
             if (!seen.add(cur.getEmployeeId())) {
                 break;

@@ -79,16 +79,16 @@ public class AssignmentService {
     @Transactional
     public AssignResult assign(Session actor, AssignRequest in) {
         if (in.courseId() == null || in.courseId().isBlank()) {
-            throw new ApiException.BadRequest("COURSE_REQUIRED", "Indique o curso.");
+            throw new ApiException.BadRequest("COURSE_REQUIRED", "Select a course.");
         }
         if (in.type() != AssignmentType.MANDATORY && in.type() != AssignmentType.RECOMMENDATION) {
-            throw new ApiException.BadRequest("INVALID_TYPE", "O tipo tem de ser MANDATORY ou RECOMMENDATION (a inscrição voluntária é feita pelo próprio).");
+            throw new ApiException.BadRequest("INVALID_TYPE", "Choose MANDATORY or RECOMMENDATION. Employees enrol voluntarily themselves.");
         }
         if (in.type() == AssignmentType.MANDATORY && in.targetDate() == null) {
-            throw new ApiException.BusinessRule("TARGET_DATE_REQUIRED", "Uma atribuição obrigatória exige data-alvo.");
+            throw new ApiException.BusinessRule("TARGET_DATE_REQUIRED", "Mandatory assignments require a deadline.");
         }
         if (in.type() == AssignmentType.RECOMMENDATION && in.targetDate() != null) {
-            throw new ApiException.BadRequest("TARGET_DATE_NOT_ALLOWED", "Uma recomendação não tem data-alvo.");
+            throw new ApiException.BadRequest("TARGET_DATE_NOT_ALLOWED", "Recommendations do not have a deadline.");
         }
         CourseFact course = catalog.requireActiveFact(in.courseId());
         List<PersonFact> people = select(actor, new Selection(in.employeeIds(), in.businessUnit(), in.hrRoleRegex(), in.internal()));
@@ -110,8 +110,8 @@ public class AssignmentService {
             boolean mandatory = in.type() == AssignmentType.MANDATORY;
             notifications.send(p.employeeId(), AppRole.EMPLOYEE, mandatory ? NotificationType.MANDATORY_ASSIGNMENT : NotificationType.RECOMMENDATION,
                     "training_assignment", id, (mandatory ? "assignment:" : "recommendation:") + id,
-                    mandatory ? "Formação obrigatória atribuída: " + course.title() + ", até " + in.targetDate() + "."
-                            : "Recomendação de formação: " + course.title() + ".", actor.employeeId());
+                    mandatory ? "Mandatory training assigned: " + course.title() + ", due " + in.targetDate() + "."
+                            : "Training recommendation: " + course.title() + ".", actor.employeeId());
         }
         if (in.type() == AssignmentType.MANDATORY && !created.isEmpty()) {
             sync.syncIfInitialized("assignment");
@@ -123,21 +123,21 @@ public class AssignmentService {
         boolean hasIds = sel.employeeIds() != null && !sel.employeeIds().isEmpty();
         boolean hasFilter = sel.businessUnit() != null || sel.hrRoleRegex() != null || sel.internal() != null;
         if (!hasIds && !hasFilter) {
-            throw new ApiException.BadRequest("NO_SELECTION", "Indique pessoas (employeeIds) e/ou um filtro (businessUnit, hrRoleRegex, internal).");
+            throw new ApiException.BadRequest("NO_SELECTION", "Provide employeeIds or a filter using businessUnit, hrRoleRegex or internal.");
         }
         Pattern role = null;
         if (sel.hrRoleRegex() != null) {
             try {
                 role = Pattern.compile(sel.hrRoleRegex(), Pattern.CASE_INSENSITIVE);
             } catch (PatternSyntaxException e) {
-                throw new ApiException.BadRequest("INVALID_REGEX", "Expressão regular inválida em hrRoleRegex.");
+                throw new ApiException.BadRequest("INVALID_REGEX", "The regular expression in hrRoleRegex is invalid.");
             }
         }
         Set<Long> scope = actor.role() == AppRole.MANAGER ? hierarchy.directReportIds(actor.employeeId()) : null;
         if (actor.role() == AppRole.MANAGER && hasIds) {
             for (Long id : sel.employeeIds()) {
                 if (!scope.contains(id)) {
-                    throw new ApiException.Forbidden("O colaborador " + id + " não é um subordinado direto.");
+                    throw new ApiException.Forbidden("Employee " + id + " is not a direct report.");
                 }
             }
         }
@@ -149,7 +149,7 @@ public class AssignmentService {
             for (Long id : new LinkedHashSet<>(sel.employeeIds())) {
                 PersonFact p = byId.get(id);
                 if (p == null) {
-                    throw new ApiException.BusinessRule("EMPLOYEE_NOT_ACTIVE", "O colaborador " + id + " não está ativo na data de referência.");
+                    throw new ApiException.BusinessRule("EMPLOYEE_NOT_ACTIVE", "Employee " + id + " is inactive on the reference date.");
                 }
                 chosen.put(id, p);
             }
@@ -173,7 +173,7 @@ public class AssignmentService {
             }
         }
         if (chosen.isEmpty()) {
-            throw new ApiException.BusinessRule("EMPTY_SELECTION", "A seleção não corresponde a nenhuma pessoa ativa.");
+            throw new ApiException.BusinessRule("EMPTY_SELECTION", "No active employees match the selection.");
         }
         return new ArrayList<>(chosen.values());
     }
@@ -191,10 +191,10 @@ public class AssignmentService {
     public Line accept(Session s, String assignmentId) {
         Line a = find(assignmentId);
         if (!a.employeeId().equals(s.employeeId())) {
-            throw new ApiException.Forbidden("Só pode aceitar as suas próprias recomendações.");
+            throw new ApiException.Forbidden("You can accept only your own recommendations.");
         }
         if (a.type() != AssignmentType.RECOMMENDATION) {
-            throw new ApiException.BusinessRule("NOT_A_RECOMMENDATION", "Só as recomendações se aceitam.");
+            throw new ApiException.BusinessRule("NOT_A_RECOMMENDATION", "Only recommendations can be accepted.");
         }
         if (a.acceptedAt() == null) {
             jdbc.update("update training_assignment set accepted_at = now() where assignment_id = ?", assignmentId);
@@ -216,7 +216,7 @@ public class AssignmentService {
     public Line enrolVoluntarily(Session s, String courseId) {
         CourseFact course = catalog.requireActiveFact(courseId);
         if (course.costEur() != null && course.costEur().compareTo(BigDecimal.ZERO) > 0) {
-            throw new ApiException.BusinessRule("PAID_COURSE_REQUIRES_REQUEST", "O curso tem custo: submeta um pedido de aprovação.");
+            throw new ApiException.BusinessRule("PAID_COURSE_REQUIRES_REQUEST", "Submit an approval request for this paid course.");
         }
         List<String> existing = jdbc.queryForList("select assignment_id from training_assignment where employee_id = ? and course_id = ? and type = 'VOLUNTARY'",
                 String.class, s.employeeId(), courseId);
@@ -288,7 +288,7 @@ public class AssignmentService {
     private Line find(String id) {
         List<Line> l = jdbc.query(SELECT + " where a.assignment_id = ?", MAPPER, id);
         if (l.isEmpty()) {
-            throw new ApiException.NotFound("Atribuição não encontrada.");
+            throw new ApiException.NotFound("Assignment not found.");
         }
         return l.get(0);
     }

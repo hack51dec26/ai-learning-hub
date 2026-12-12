@@ -35,13 +35,13 @@ public class IfcamTraceService {
     public Map<String, Object> trace(String externalId, String field, Long runId) {
         Long run = runId != null ? runId : jdbc.query("select max(run_id) from ifcam_sync_run", rs -> rs.next() ? (Long) rs.getObject(1) : null);
         if (run == null) {
-            throw new ApiException.NotFound("Ainda não há execuções do diretório IFCAM.");
+            throw new ApiException.NotFound("The IFCAM directory has not been generated yet.");
         }
         if (jdbc.queryForObject("select count(*) from ifcam_sync_run where run_id = ?", Long.class, run) == 0) {
-            throw new ApiException.NotFound("Execução inexistente.");
+            throw new ApiException.NotFound("Run not found.");
         }
         if (jdbc.queryForObject("select count(*) from ifcam_output_column where column_name = ?", Long.class, field) == 0) {
-            throw new ApiException.BadRequest("UNKNOWN_FIELD", "Campo fora das 28 colunas do contrato: " + field);
+            throw new ApiException.BadRequest("UNKNOWN_FIELD", "Field is outside the 28-column contract: " + field);
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("externalId", externalId);
@@ -52,7 +52,7 @@ public class IfcamTraceService {
         var exported = jdbc.queryForList("select employee_id, fields->>? as value from ifcam_directory_export where run_id = ? and external_id = ?", field, run, externalId);
         if (!inPrevious && exported.isEmpty()
                 && jdbc.queryForObject("select count(*) from ifcam_change_report where run_id = ? and external_id = ?", Long.class, run, externalId) == 0) {
-            throw new ApiException.NotFound("ExternalId desconhecido nesta execução: " + externalId);
+            throw new ApiException.NotFound("ExternalId was not found in this run: " + externalId);
         }
         out.put("previousValue", previous);
         out.put("previousDirectory", Map.of("present", inPrevious));

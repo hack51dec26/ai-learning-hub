@@ -48,12 +48,12 @@ public enum ConfigKey {
     /** @throws ApiException.BadRequest se o valor não respeitar o tipo da chave */
     public void validate(JsonNode value) {
         if (value == null || value.isNull() || value.isMissingNode()) {
-            throw new ApiException.BadRequest("INVALID_CONFIG_VALUE", "O valor de '" + key + "' é obrigatório.");
+            throw new ApiException.BadRequest("INVALID_CONFIG_VALUE", "A value for '" + key + "' is required.");
         }
         try {
             rule.check(value);
         } catch (IllegalArgumentException e) {
-            throw new ApiException.BadRequest("INVALID_CONFIG_VALUE", "Valor inválido para '" + key + "': " + e.getMessage());
+            throw new ApiException.BadRequest("INVALID_CONFIG_VALUE", "Invalid value for '" + key + "': " + e.getMessage());
         }
     }
 
@@ -78,7 +78,7 @@ public enum ConfigKey {
                 LocalDate start = parseDate(v.get("start"));
                 LocalDate end = parseDate(v.get("end"));
                 if (end.isBefore(start)) {
-                    throw new IllegalArgumentException("end não pode ser anterior a start");
+                    throw new IllegalArgumentException("End date must be on or after the start date.");
                 }
             };
         }
@@ -86,11 +86,11 @@ public enum ConfigKey {
         static Rule integer(int min, int max) {
             return v -> {
                 if (!v.isIntegralNumber() || !v.canConvertToInt()) {
-                    throw new IllegalArgumentException("esperado um inteiro");
+                    throw new IllegalArgumentException("Expected an integer.");
                 }
                 int n = v.intValue();
                 if (n < min || n > max) {
-                    throw new IllegalArgumentException("fora do intervalo [" + min + ", " + max + "]");
+                    throw new IllegalArgumentException("Must be in the range [" + min + ", " + max + "]");
                 }
             };
         }
@@ -98,7 +98,7 @@ public enum ConfigKey {
         static Rule bool() {
             return v -> {
                 if (!v.isBoolean()) {
-                    throw new IllegalArgumentException("esperado true ou false");
+                    throw new IllegalArgumentException("Expected true or false.");
                 }
             };
         }
@@ -106,19 +106,19 @@ public enum ConfigKey {
         static Rule text(int min, int max) {
             return v -> {
                 if (!v.isString() || v.asString().length() < min || v.asString().length() > max) {
-                    throw new IllegalArgumentException("esperado texto com " + min + " a " + max + " caracteres");
+                    throw new IllegalArgumentException("Expected text with " + min + " to " + max + " characters");
                 }
             };
         }
 
         static LocalDate parseDate(JsonNode v) {
             if (!v.isString()) {
-                throw new IllegalArgumentException("esperada data ISO (yyyy-MM-dd)");
+                throw new IllegalArgumentException("Expected an ISO date (yyyy-MM-dd).");
             }
             try {
                 return LocalDate.parse(v.asString());
             } catch (DateTimeParseException e) {
-                throw new IllegalArgumentException("data inválida '" + v.asString() + "' (use yyyy-MM-dd)");
+                throw new IllegalArgumentException("Invalid date '" + v.asString() + "' (use yyyy-MM-dd)");
             }
         }
     }

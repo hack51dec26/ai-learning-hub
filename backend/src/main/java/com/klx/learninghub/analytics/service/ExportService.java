@@ -29,22 +29,23 @@ public class ExportService {
     private final AuditService audit;
 
     @Transactional
-    public byte[] complianceCsv(Session s, String businessUnit, Boolean internal) {
+    public byte[] complianceCsv(Session s, String businessUnit, Boolean internal, List<String> businessUnits) {
         if (s.role() == com.klx.learninghub.shared.domain.AppRole.FINANCE) {
-            throw new ApiException.Forbidden("O role FINANCE não exporta conformidade.");
+            throw new ApiException.Forbidden("The Finance role cannot export compliance data.");
         }
         var lines = compliance.lines(s, null, businessUnit, internal);
-        List<List<Object>> rows = lines.stream().map(l -> List.<Object>of(l.employeeId(), l.businessUnit() == null ? "Unknown" : l.businessUnit(),
+        var filter = new KpiService.Filter(null, null, businessUnit, internal, null, businessUnits);
+        List<List<Object>> rows = lines.stream().filter(line -> filter.includesBusinessUnit(line.businessUnit())).map(l -> List.<Object>of(l.employeeId(), l.businessUnit() == null ? "Unknown" : l.businessUnit(),
                 l.internal() ? "Internal" : "External", l.status().name(), l.obligations(), l.compliant(), l.atRisk(), l.nonCompliant(),
                 l.nextDeadline() == null ? "" : l.nextDeadline().toString())).toList();
-        audit("compliance", s, rows.size(), Map.of("businessUnit", String.valueOf(businessUnit), "internal", String.valueOf(internal)));
+        audit("compliance", s, rows.size(), Map.of("businessUnit", String.valueOf(businessUnit), "internal", String.valueOf(internal), "businessUnits", businessUnits == null ? List.of() : businessUnits));
         return csv(List.of("EmployeeId", "BusinessUnit", "Population", "Status", "Obligations", "Compliant", "AtRisk", "NonCompliant", "NextDeadline"), rows);
     }
 
     @Transactional
     public byte[] learningCsv(Session s, KpiService.Filter f) {
         if (s.role() == com.klx.learninghub.shared.domain.AppRole.FINANCE) {
-            throw new ApiException.Forbidden("O role FINANCE não exporta aprendizagem.");
+            throw new ApiException.Forbidden("The Finance role cannot export learning data.");
         }
         // EMPLOYEE só exporta o próprio: o filtro de pessoa é forçado e o acesso validado pela mesma política dos painéis
         KpiService.Filter eff = s.role() == com.klx.learninghub.shared.domain.AppRole.EMPLOYEE
@@ -57,6 +58,7 @@ public class ExportService {
         Map<String, Object> det = new LinkedHashMap<>();
         det.put("from", d.from().toString());
         det.put("to", d.to().toString());
+        det.put("businessUnits", f.businessUnits() == null ? List.of() : f.businessUnits());
         audit("learning", s, rows.size(), det);
         return csv(List.of("ActivityId", "EmployeeId", "Provider", "Course", "ActivityDate", "ProgressPercent", "Completed", "ObservedHours", "RequestId"), rows);
     }

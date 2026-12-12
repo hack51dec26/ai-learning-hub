@@ -99,61 +99,61 @@ public class AssistantGuidance {
         }
         if (o.trainingStatus() == TrainingStatus.COMPLETED) {
             if (o.late() && o.targetDate() != null) {
-                return new Reason("COMPLETED_AFTER_DEADLINE", "Concluída em " + fmt(o.completedOn()) + ", depois do prazo " + fmt(o.targetDate())
-                        + ": a conclusão prevalece sobre o atraso e a obrigação está Compliant.");
+                return new Reason("COMPLETED_AFTER_DEADLINE", "Completed on " + fmt(o.completedOn()) + ", after the deadline " + fmt(o.targetDate())
+                        + ". Completion makes the requirement Compliant.");
             }
-            return new Reason("COMPLETED", "Concluída em " + fmt(o.completedOn()) + ": a obrigação está Compliant.");
+            return new Reason("COMPLETED", "Completed on " + fmt(o.completedOn()) + ". The requirement is Compliant.");
         }
         if (o.targetDate() == null) {
-            return new Reason("NO_DEADLINE", "Sem prazo calculável: a obrigação é considerada Compliant até existir um prazo.");
+            return new Reason("NO_DEADLINE", "This requirement is Compliant until a deadline can be calculated.");
         }
         long days = o.daysToTarget() == null ? 0 : o.daysToTarget();
         int window = ComplianceRules.windowDays(o.durationHours(), p);
         String kind = windowKind(o, p);
         if (days < 0) {
-            return new Reason("OVERDUE", "O prazo " + fmt(o.targetDate()) + " passou há " + (-days) + " dia(s) e a formação não está concluída: Non-Compliant.");
+            return new Reason("OVERDUE", "The deadline " + fmt(o.targetDate()) + " passed " + dayCount(-days) + " ago and the training is incomplete: Non-Compliant.");
         }
         if (days == 0) {
-            return new Reason("DUE_TODAY", "Vence hoje (" + fmt(o.targetDate()) + "): ainda não está em atraso, mas está dentro da janela de aviso de " + window
-                    + " dias (" + kind + ", limites inclusivos): At Risk.");
+            return new Reason("DUE_TODAY", "Due today (" + fmt(o.targetDate()) + "): within the warning window of " + window
+                    + " days (" + kind + ", inclusive): At Risk.");
         }
         if (days <= window) {
-            return new Reason("WITHIN_WARNING_WINDOW", "Faltam " + days + " dia(s) para o prazo " + fmt(o.targetDate()) + ", dentro da janela de aviso de " + window
-                    + " dias (" + kind + ", limites inclusivos): At Risk.");
+            return new Reason("WITHIN_WARNING_WINDOW", "There are " + dayCount(days) + " until the deadline " + fmt(o.targetDate()) + ", within the warning window of " + window
+                    + " days (" + kind + ", inclusive): At Risk.");
         }
-        return new Reason("OUTSIDE_WARNING_WINDOW", "Faltam " + days + " dia(s) para o prazo " + fmt(o.targetDate()) + ", fora da janela de aviso de " + window
-                + " dias (" + kind + "): Compliant até lá.");
+        return new Reason("OUTSIDE_WARNING_WINDOW", "There are " + dayCount(days) + " until the deadline " + fmt(o.targetDate()) + ", outside the warning window of " + window
+                + " days (" + kind + "): Compliant until then.");
     }
 
     private static Reason certificationReason(Obligation o, Params p, boolean renewalPending) {
         String renewal = renewalPending
-                ? " Há uma renovação pendente de validação: esta certificação continua em vigor como obrigação até a renovação ser validada."
+                ? " A renewal awaits validation. This certification remains the applicable requirement until the renewal is validated."
                 : "";
         if (o.targetDate() == null) {
-            return new Reason("CERT_NO_EXPIRY", "Certificação sem data de expiração: em vigor e Compliant.");
+            return new Reason("CERT_NO_EXPIRY", "This certification has no expiry date and is Compliant.");
         }
         long days = o.daysToTarget() == null ? 0 : o.daysToTarget();
         int window = p.certificationWindowDays();
         if (days < 0) {
             return new Reason(renewalPending ? "CERT_EXPIRED_RENEWAL_PENDING" : "CERT_EXPIRED",
-                    "Expirou em " + fmt(o.targetDate()) + " (há " + (-days) + " dia(s)): Non-Compliant." + (renewalPending ? renewal
-                            : " Só uma renovação validada a substitui."));
+                    "Expired on " + fmt(o.targetDate()) + " (" + dayCount(-days) + " ago): Non-Compliant." + (renewalPending ? renewal
+                            : " A validated renewal is required to replace it."));
         }
         if (days <= window) {
-            String when = days == 0 ? "Expira hoje (" + fmt(o.targetDate()) + ")" : "Expira em " + days + " dia(s) (" + fmt(o.targetDate()) + ")";
+            String when = days == 0 ? "Expires today (" + fmt(o.targetDate()) + ")" : "Expires in " + dayCount(days) + " (" + fmt(o.targetDate()) + ")";
             return new Reason(renewalPending ? "CERT_WITHIN_WINDOW_RENEWAL_PENDING" : "CERT_WITHIN_WINDOW",
-                    when + ", dentro da janela de aviso de " + window + " dias (limites inclusivos): At Risk." + renewal);
+                    when + ", within the warning window of " + window + " days (inclusive): At Risk." + renewal);
         }
-        return new Reason("CERT_OUTSIDE_WINDOW", "Expira em " + days + " dia(s) (" + fmt(o.targetDate()) + "), fora da janela de aviso de " + window + " dias: Compliant.");
+        return new Reason("CERT_OUTSIDE_WINDOW", "Expires in " + dayCount(days) + " (" + fmt(o.targetDate()) + "), outside the warning window of " + window + " days: Compliant.");
     }
 
     private static String windowKind(Obligation o, Params p) {
         if (o.durationHours() == null) {
-            return "janela curta, duração em falta";
+            return "short-course window because duration is missing";
         }
         return o.durationHours().compareTo(java.math.BigDecimal.valueOf(p.shortCourseMaxHours())) > 0
-                ? "curso longo, mais de " + p.shortCourseMaxHours() + " h"
-                : "curso curto, até " + p.shortCourseMaxHours() + " h";
+                ? "long course, more than " + p.shortCourseMaxHours() + " h"
+                : "short course, up to " + p.shortCourseMaxHours() + " h";
     }
 
     /** Porquê da pessoa estar neste estado (FD 3.6): uma obrigação em atraso chega; Unresolved nunca é isenção. */
@@ -161,40 +161,40 @@ public class AssistantGuidance {
         long overdue = obligations.stream().filter(o -> o.compliance() == ComplianceStatus.NON_COMPLIANT).count();
         long atRisk = obligations.stream().filter(o -> o.compliance() == ComplianceStatus.AT_RISK).count();
         return switch (status) {
-            case NON_COMPLIANT -> new Reason("ANY_OVERDUE", overdue + " obrigação(ões) em atraso: basta uma para a pessoa ficar Non-Compliant, mesmo que as restantes estejam em dia.");
-            case UNRESOLVED -> new Reason("UNRESOLVED_BU_MISSING", "Estado Unresolved: a BU primária falta ou não é suportada, por isso a elegibilidade PIFOR não pode ser estabelecida"
-                    + " (nunca é uma isenção). " + (eligibility == null ? "" : eligibility));
-            case AT_RISK -> new Reason("NO_OVERDUE_BUT_WITHIN_WINDOW", atRisk + " obrigação(ões) dentro da janela de aviso (" + p.shortWindowDays() + " dias para cursos curtos, "
-                    + p.longWindowDays() + " para longos, " + p.certificationWindowDays() + " para certificações) e nenhuma em atraso.");
-            case COMPLIANT -> new Reason("ALL_ON_TRACK", "Todas as " + obligations.size() + " obrigação(ões) estão concluídas ou fora da janela de aviso.");
-            case NOT_APPLICABLE -> new Reason("NO_OBLIGATIONS", "Sem obrigações aplicáveis na data de referência.");
+            case NON_COMPLIANT -> new Reason("ANY_OVERDUE", overdue + " overdue requirements. A single overdue requirement makes the employee Non-Compliant.");
+            case UNRESOLVED -> new Reason("UNRESOLVED_BU_MISSING", "Unresolved: PIFOR eligibility cannot be established because the primary business unit is missing or unsupported"
+                    + ". This is never an exemption. " + (eligibility == null ? "" : eligibility));
+            case AT_RISK -> new Reason("NO_OVERDUE_BUT_WITHIN_WINDOW", atRisk + " requirements within the warning window (" + p.shortWindowDays() + " days for short courses, "
+                    + p.longWindowDays() + " for long courses, " + p.certificationWindowDays() + " for certifications), with none overdue.");
+            case COMPLIANT -> new Reason("ALL_ON_TRACK", "All " + obligations.size() + " requirements are complete or outside the warning window.");
+            case NOT_APPLICABLE -> new Reason("NO_OBLIGATIONS", "There are no applicable requirements on the reference date.");
         };
     }
 
     /** Definição do estado de um grupo de pessoas (equipa, lista): explica as taxas sem números novos além dos parâmetros. */
     public static String statusDefinition(EmployeeStatus status, Params p) {
         return switch (status) {
-            case NON_COMPLIANT -> "Non-Compliant: pelo menos uma obrigação com prazo anterior à data de referência e ainda não concluída.";
-            case AT_RISK -> "At Risk: nenhuma obrigação em atraso e pelo menos uma dentro da janela de aviso (" + p.shortWindowDays() + " dias para cursos curtos, "
-                    + p.longWindowDays() + " para longos; limites inclusivos).";
+            case NON_COMPLIANT -> "Non-Compliant: at least one incomplete requirement had a deadline before the reference date.";
+            case AT_RISK -> "At Risk: no overdue requirements and at least one within the warning window (" + p.shortWindowDays() + " days for short courses, "
+                    + p.longWindowDays() + " for long courses, including the boundary dates).";
             default -> status.name();
         };
     }
 
     /** Como as taxas tratam os At Risk (parâmetro AT05), para a taxa nunca ser lida ao contrário. */
     public static String rateBasis(Params p) {
-        return "As taxas dividem as pessoas (ou obrigações) conformes pelas aplicáveis; At Risk "
-                + (p.atRiskCountsAsCompliant() ? "conta como conforme" : "não conta como conforme") + " (parâmetro).";
+        return "Rates divide compliant employees or requirements by the applicable total. At Risk "
+                + (p.atRiskCountsAsCompliant() ? "counts as compliant" : "counts as non-compliant") + " under the current setting.";
     }
 
     /** Causa de uma pessoa numa lista de equipa. */
     public static Reason lineReason(ComplianceQueryService.EmployeeLine l) {
         return switch (l.status()) {
-            case NON_COMPLIANT -> new Reason("ANY_OVERDUE", l.nonCompliant() + " obrigação(ões) em atraso e " + l.atRisk() + " At Risk.");
-            case AT_RISK -> new Reason("NO_OVERDUE_BUT_WITHIN_WINDOW", l.atRisk() + " obrigação(ões) dentro da janela de aviso e nenhuma em atraso.");
-            case UNRESOLVED -> new Reason("UNRESOLVED_BU_MISSING", "BU primária em falta ou não suportada: elegibilidade não estabelecida.");
-            case COMPLIANT -> new Reason("ALL_ON_TRACK", "Todas as obrigações estão em dia.");
-            case NOT_APPLICABLE -> new Reason("NO_OBLIGATIONS", "Sem obrigações aplicáveis.");
+            case NON_COMPLIANT -> new Reason("ANY_OVERDUE", l.nonCompliant() + " overdue requirements and " + l.atRisk() + " At Risk.");
+            case AT_RISK -> new Reason("NO_OVERDUE_BUT_WITHIN_WINDOW", l.atRisk() + " requirements within the warning window and none overdue.");
+            case UNRESOLVED -> new Reason("UNRESOLVED_BU_MISSING", "The primary business unit is missing or unsupported, so eligibility is unresolved.");
+            case COMPLIANT -> new Reason("ALL_ON_TRACK", "All requirements are on track.");
+            case NOT_APPLICABLE -> new Reason("NO_OBLIGATIONS", "There are no applicable requirements.");
         };
     }
 
@@ -253,16 +253,16 @@ public class AssistantGuidance {
         List<Obligation> atRisk = pending.stream().filter(o -> o.compliance() == ComplianceStatus.AT_RISK).sorted(byDate).toList();
         List<Action> out = new ArrayList<>();
         if (!overdue.isEmpty()) {
-            out.add(new Action(1, "OVERDUE_OBLIGATIONS", "Regularizar as obrigações em atraso",
-                    overdue.size() + " obrigação(ões) Non-Compliant: é isto que mantém o seu estado em Non-Compliant.",
-                    "Concluir as formações em atraso, começando pela de prazo mais antigo; concluir repõe o estado (a conclusão prevalece sobre o atraso).",
+            out.add(new Action(1, "OVERDUE_OBLIGATIONS", "Complete overdue requirements",
+                    overdue.size() + " overdue requirements are keeping your status Non-Compliant.",
+                    "Complete overdue training starting with the earliest deadline. Completion makes the requirement compliant.",
                     obligationEvidence(overdue, p, renewals, w)));
         }
         if (!atRisk.isEmpty()) {
             LocalDate first = atRisk.get(0).targetDate();
-            out.add(new Action(2, "AT_RISK_OBLIGATIONS", "Concluir as obrigações At Risk antes do prazo",
-                    atRisk.size() + " obrigação(ões) dentro da janela de aviso; a mais próxima vence em " + fmt(first) + ".",
-                    "Concluir primeiro a de prazo mais próximo" + (first == null ? "." : " (" + fmt(first) + ")."),
+            out.add(new Action(2, "AT_RISK_OBLIGATIONS", "Complete at-risk requirements before their deadlines",
+                    atRisk.size() + " requirements are within the warning window. The next is due on " + fmt(first) + ".",
+                    "Complete the requirement with the earliest deadline first" + (first == null ? "." : " (" + fmt(first) + ")."),
                     obligationEvidence(atRisk, p, renewals, w)));
         }
         List<Map<String, Object>> modules = new ArrayList<>();
@@ -275,17 +275,17 @@ public class AssistantGuidance {
                             "title", SafeText.cleanText(m.courseTitle(), w, "title"), "moduleStatus", m.status().name(), "sequence", m.sequence())));
         }
         if (!modules.isEmpty()) {
-            out.add(new Action(3, "PATH_MANDATORY_MODULES", "Avançar nos módulos obrigatórios dos learning paths",
-                    modules.size() + " módulo(s) obrigatório(s) por concluir. Os learning paths não alteram a conformidade.",
-                    "Concluir os módulos pela ordem de sequência.", limit(modules)));
+            out.add(new Action(3, "PATH_MANDATORY_MODULES", "Continue mandatory learning path modules",
+                    modules.size() + " mandatory modules remain. Learning paths do not affect compliance.",
+                    "Complete the modules in sequence.", limit(modules)));
         } else {
             var recs = assignments.forEmployee(s, s.employeeId(), AssignmentType.RECOMMENDATION).stream().filter(r -> r.acceptedAt() == null).toList();
             if (!recs.isEmpty()) {
                 List<Map<String, Object>> ev = recs.stream().map(r -> Map.<String, Object>of("courseId", r.courseId(), "title", SafeText.cleanText(r.courseTitle(), w, "title"),
                         "assignedDate", r.assignedDate())).toList();
-                out.add(new Action(3, "PENDING_RECOMMENDATIONS", "Decidir sobre as recomendações pendentes",
-                        recs.size() + " recomendação(ões) por aceitar. As recomendações e inscrições voluntárias não alteram o denominador da conformidade.",
-                        "Aceitar as que lhe interessam (ou ignorar as restantes).", limit(ev)));
+                out.add(new Action(3, "PENDING_RECOMMENDATIONS", "Review pending recommendations",
+                        recs.size() + " recommendations await acceptance. Recommendations and voluntary enrolments do not affect compliance.",
+                        "Accept the recommendations that are relevant to you.", limit(ev)));
             }
         }
         return out;
@@ -306,14 +306,14 @@ public class AssistantGuidance {
         List<Action> out = new ArrayList<>();
         if (!nonCompliant.isEmpty()) {
             out.add(new Action(1, "TEAM_NON_COMPLIANT", "Acompanhar os subordinados Non-Compliant",
-                    nonCompliant.size() + " subordinado(s) direto(s) com obrigações em atraso. " + statusDefinition(EmployeeStatus.NON_COMPLIANT, p),
-                    "Falar primeiro com quem tem mais obrigações em atraso e enviar um lembrete (POST /api/assignments/reminders).",
+                    nonCompliant.size() + " direct reports have overdue requirements. " + statusDefinition(EmployeeStatus.NON_COMPLIANT, p),
+                    "Contact employees with the most overdue requirements first and send a reminder (POST /api/assignments/reminders).",
                     personEvidence(nonCompliant, false, w)));
         }
         if (!atRisk.isEmpty()) {
             out.add(new Action(2, "TEAM_AT_RISK", "Antecipar os subordinados At Risk mais urgentes",
-                    atRisk.size() + " subordinado(s) direto(s) At Risk, ordenados pelo prazo mais próximo. " + statusDefinition(EmployeeStatus.AT_RISK, p),
-                    "Enviar um lembrete (POST /api/assignments/reminders) antes de os prazos passarem; todos os subordinados diretos são elegíveis.",
+                    atRisk.size() + " direct reports are at risk, ordered by next deadline. " + statusDefinition(EmployeeStatus.AT_RISK, p),
+                    "Send reminders before the deadlines (POST /api/assignments/reminders). All direct reports are eligible.",
                     personEvidence(atRisk, true, w)));
         }
         var pending = requests.pendingForMe(s);
@@ -327,9 +327,9 @@ public class AssistantGuidance {
                 m.put("costEur", r.costEur());
                 return m;
             }).toList();
-            out.add(new Action(3, "PENDING_APPROVALS", "Decidir os pedidos pendentes na sua fila de aprovação",
-                    pending.size() + " pedido(s) de formação à espera da sua decisão, do mais antigo para o mais recente.",
-                    "Aprovar ou rejeitar começando pelo mais antigo (POST /api/requests/{requestId}/decisions).", ev));
+            out.add(new Action(3, "PENDING_APPROVALS", "Review requests in your approval queue",
+                    pending.size() + " training requests await your decision, ordered oldest first.",
+                    "Approve or reject requests starting with the oldest (POST /api/requests/{requestId}/decisions).", ev));
         }
         return out;
     }
@@ -377,9 +377,9 @@ public class AssistantGuidance {
                 m.put("nonCompliantPeople", peopleByBu.getOrDefault(e.getKey(), 0L));
                 return m;
             }).toList();
-            out.add(new Action(1, "LOWEST_COMPLIANCE_BUS", "Priorizar as BU com menor conformidade e mais atrasos",
-                    "A BU " + worst.get(0).getKey() + " tem a taxa por pessoa mais baixa (" + worst.get(0).getValue().employee().display() + "). " + rateBasis(params()),
-                    "Rever as formações em atraso dessas BU e combinar lembretes com os respetivos gestores.", ev));
+            out.add(new Action(1, "LOWEST_COMPLIANCE_BUS", "Prioritise business units with low compliance and overdue training",
+                    "A BU " + worst.get(0).getKey() + " has the lowest employee rate (" + worst.get(0).getValue().employee().display() + "). " + rateBasis(params()),
+                    "Review overdue training in those business units and coordinate reminders with their managers.", ev));
         }
         var pendingCerts = certifications.search(ValidationState.PENDING, 500);
         if (!pendingCerts.isEmpty()) {
@@ -396,16 +396,16 @@ public class AssistantGuidance {
                         m.put("expirationDate", c.expirationDate());
                         return m;
                     }).toList();
-            out.add(new Action(2, "CERTIFICATIONS_PENDING_VALIDATION", "Validar as certificações e renovações pendentes",
-                    pendingCerts.size() + " certificação(ões) por validar, " + renewals + " delas renovações. Enquanto uma renovação está pendente, a certificação anterior continua em vigor.",
-                    "Validar (ou rejeitar) começando pelas renovações e depois pelas mais antigas (POST /api/certifications/{certificationId}/validation).", ev));
+            out.add(new Action(2, "CERTIFICATIONS_PENDING_VALIDATION", "Validate pending certifications and renewals",
+                    pendingCerts.size() + " certifications await validation, including " + renewals + " renewals. The previous certification remains in effect while a renewal is pending.",
+                    "Validate or reject renewals first, then review the oldest submissions (POST /api/certifications/{certificationId}/validation).", ev));
         }
         List<Map<String, Object>> exceptions = ifcamExceptions();
         if (!exceptions.isEmpty()) {
             long total = exceptions.stream().mapToLong(m -> ((Number) m.get("count")).longValue()).sum();
-            out.add(new Action(3, "IFCAM_EXCEPTIONS", "Resolver as exceções do IFCAM e da hierarquia",
-                    total + " caso(s) a tratar: BU desconhecida, gestor indisponível ou com ciclo, e registos ausentes do RH.",
-                    "Corrigir a origem no RH e voltar a sincronizar; nada é inventado nem apagado entretanto.", exceptions));
+            out.add(new Action(3, "IFCAM_EXCEPTIONS", "Resolve IFCAM and reporting hierarchy exceptions",
+                    total + " cases need review, including unknown business units, unavailable managers, reporting cycles or missing HR records.",
+                    "Correct the HR source data and run synchronisation again.", exceptions));
         }
         return out;
     }
@@ -430,10 +430,10 @@ public class AssistantGuidance {
         }
         List<Map<String, Object>> out = new ArrayList<>();
         counts.forEach((code, n) -> out.add(Map.of("code", code, "count", n, "meaning", switch (code) {
-            case "UNKNOWN_BU" -> "BU primária desconhecida: linha existente preservada.";
-            case "MANAGER_UNAVAILABLE" -> "Sem gestor utilizável nem fallback disponível.";
-            case "MANAGER_CYCLE" -> "Ciclo na hierarquia de gestores.";
-            default -> "Registo ausente do RH, sem evidência de saída.";
+            case "UNKNOWN_BU" -> "The primary business unit is unknown. The existing row was retained.";
+            case "MANAGER_UNAVAILABLE" -> "No usable manager or fallback is available.";
+            case "MANAGER_CYCLE" -> "There is a cycle in the reporting hierarchy.";
+            default -> "No HR record or evidence of departure is available.";
         })));
         return out;
     }
@@ -458,33 +458,33 @@ public class AssistantGuidance {
         switch (role) {
             case EMPLOYEE -> {
                 if (missing || intent == null) {
-                    candidates.add("Que formações obrigatórias tenho pendentes?");
+                    candidates.add("What mandatory training do I still need to complete?");
                 }
                 if (overdue) {
-                    candidates.add("Que formações obrigatórias tenho pendentes?");
+                    candidates.add("What mandatory training do I still need to complete?");
                 }
                 if (overdue || atRisk) {
-                    candidates.add("Qual é o meu próximo prazo?");
+                    candidates.add("What is my next deadline?");
                 }
-                candidates.add("Estou em dia com a minha conformidade?");
-                candidates.add("Que cursos me foram recomendados?");
-                candidates.add("Qual é o meu próximo prazo?");
-                candidates.add("Sugira cursos de segurança");
+                candidates.add("What is my compliance status?");
+                candidates.add("Which courses have been recommended to me?");
+                candidates.add("What is my next deadline?");
+                candidates.add("Suggest security courses");
             }
             case MANAGER -> {
                 Object first = firstEmployeeId(facts);
                 if (first != null) {
-                    candidates.add("Qual a conformidade do colaborador " + first + "?");
+                    candidates.add("What is the compliance status of employee " + first + "?");
                 }
                 if (intent == Intent.TEAM_NON_COMPLIANT) {
-                    candidates.add("Quais subordinados diretos estão em risco?");
+                    candidates.add("Which direct reports are at risk?");
                 } else {
-                    candidates.add("Quais os subordinados da equipa não conformes?");
+                    candidates.add("Which direct reports are non-compliant?");
                 }
-                candidates.add("Quais subordinados diretos estão em risco?");
-                candidates.add("Qual a conformidade da minha equipa?");
-                candidates.add("Quais os KPIs da equipa?");
-                candidates.add("Que formações obrigatórias tenho pendentes?");
+                candidates.add("Which direct reports are at risk?");
+                candidates.add("What is my team compliance status?");
+                candidates.add("What are the team KPIs?");
+                candidates.add("What mandatory training do I still need to complete?");
             }
             case TRAINING -> {
                 Object bu = facts == null ? null : facts.get("businessUnit");
@@ -492,12 +492,12 @@ public class AssistantGuidance {
                     bu = m.get("businessUnit");
                 }
                 if (bu != null && SAFE_CODE.matcher(String.valueOf(bu)).matches()) {
-                    candidates.add("Qual a conformidade da BU " + bu + "?");
+                    candidates.add("What is compliance for the business unit " + bu + "?");
                 }
-                candidates.add("Que formações estão em atraso?");
-                candidates.add("Que alterações e exceções houve no IFCAM?");
-                candidates.add("Qual a conformidade por BU?");
-                candidates.add("Quais são os KPIs?");
+                candidates.add("Which training courses are overdue?");
+                candidates.add("What changes and exceptions occurred in IFCAM?");
+                candidates.add("What is compliance by business unit?");
+                candidates.add("What are the KPIs?");
             }
             default -> {
             }
@@ -527,7 +527,11 @@ public class AssistantGuidance {
         return null;
     }
 
+    private static String dayCount(long days) {
+        return days + (days == 1 ? " day" : " days");
+    }
+
     private static String fmt(LocalDate d) {
-        return d == null ? "indisponível" : DATE.format(d);
+        return d == null ? "unavailable" : DATE.format(d);
     }
 }

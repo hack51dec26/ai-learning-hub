@@ -24,7 +24,7 @@ public class SessionController {
     }
 
     public record MeResponse(Long employeeId, String email, String fullName, AppRole role, String businessUnit,
-                             String jobTitle, String managerEmail) {
+                             String jobTitle, String managerEmail, java.time.LocalDate referenceDate, int shortCourseMaxHours) {
     }
 
     @Operation(summary = "Sessões demo disponíveis (público; alimenta o seletor de sessão do frontend)")

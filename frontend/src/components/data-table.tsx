@@ -3,8 +3,8 @@ import { useFilters } from '../data/navigation'
 import { count, Icon, type AttentionTone } from './ui'
 
 type SortValue = string | number | null | undefined
-const collator = new Intl.Collator('pt-PT', { numeric: true, sensitivity: 'base' })
-const searchable = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('pt-PT')
+const collator = new Intl.Collator('en-GB', { numeric: true, sensitivity: 'base' })
+const searchable = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('en-GB')
 const compare = (a: SortValue, b: SortValue) => {
   if (a == null || b == null) return a == null ? b == null ? 0 : 1 : -1
   return typeof a === 'number' && typeof b === 'number' ? a - b : collator.compare(String(a), String(b))
@@ -43,7 +43,7 @@ export function FilterChips({ fields, active, onChange, onClear, children }: {
   const chips = fields.flatMap(field => active(field.key).map(value => ({ field, value })))
   return <div className="filter-chips">
     <details className="filter-menu">
-      <summary className="btn small-btn"><Icon name="settings" size={15} /> Filtrar</summary>
+      <summary className="btn small-btn"><Icon name="settings" size={15} /> Filter</summary>
       <div className="filter-popover">
         {fields.map(field => <fieldset key={field.key}><legend>{field.label}</legend>{field.options.map(option => <label key={option.value} className="check">
           <input type="checkbox" checked={active(field.key).includes(option.value)} onChange={event => {
@@ -58,7 +58,7 @@ export function FilterChips({ fields, active, onChange, onClear, children }: {
       onClick={() => onChange(field.key, active(field.key).filter(item => item !== value))}>
       {field.label} · {field.options.find(item => item.value === value)?.label ?? value}<Icon name="x" size={13} />
     </button>)}
-    {chips.length > 0 && <button type="button" className="text-btn" onClick={onClear}>Limpar filtros</button>}
+    {chips.length > 0 && <button type="button" className="text-btn" onClick={onClear}>Clear filters</button>}
   </div>
 }
 
@@ -114,36 +114,36 @@ export function DataTable<T>({
   return <div className="data-table">
     <div className="table-tools">
       {search && <label className="table-search">
-        <Icon name="search" size={17} /><input type="search" aria-label={`Pesquisar em ${label}`} placeholder="Pesquisar" value={q}
+        <Icon name="search" size={17} /><input type="search" aria-label={`Search in ${label}`} placeholder="Search" value={q}
           onChange={event => set({ q: event.target.value }, true)} />
       </label>}
       {(filters.length > 0 || dateValue) && <FilterChips fields={filters} active={url.list}
         onChange={(key, values) => set({ [key]: values })} onClear={() => set(Object.fromEntries(filters.map(field => [field.key, null])))}>
-        {dateValue && <fieldset><legend>Período</legend>
-          <label className="field">Desde<input type="date" value={url.get('inicio')} onChange={event => set({ inicio: event.target.value })} /></label>
-          <label className="field">Até<input type="date" value={url.get('fim')} onChange={event => set({ fim: event.target.value })} /></label>
+        {dateValue && <fieldset><legend>Period</legend>
+          <label className="field">From<input type="date" value={url.get('inicio')} onChange={event => set({ inicio: event.target.value })} /></label>
+          <label className="field">To<input type="date" value={url.get('fim')} onChange={event => set({ fim: event.target.value })} /></label>
         </fieldset>}
       </FilterChips>}
       {(url.get('inicio') || url.get('fim')) && <button className="chip" type="button" onClick={() => set({ inicio: null, fim: null })}>
-        Remover período <Icon name="x" size={13} />
+        Clear date range <Icon name="x" size={13} />
       </button>}
-      <span className="table-result" role="status">{count(ordered.length)} {ordered.length === 1 ? 'resultado' : 'resultados'}</span>
+      <span className="table-result" role="status">{count(ordered.length)} {ordered.length === 1 ? 'result' : 'results'}</span>
       {actions}
     </div>
-    {bulk && selected.length > 0 && <div className="table-selection" aria-label="Ações em massa">
-      <strong>{count(selected.length)} {selected.length === 1 ? 'selecionado' : 'selecionados'}</strong>
+    {bulk && selected.length > 0 && <div className="table-selection" aria-label="Bulk actions">
+      <strong>{count(selected.length)} {selected.length === 1 ? 'selected' : 'selected'}</strong>
       {bulk.actions(selected, () => select([]))}
-      <button className="text-btn" onClick={() => select([])}>Limpar seleção</button>
+      <button className="text-btn" onClick={() => select([])}>Clear selection</button>
     </div>}
     {!visible.length ? <div className="table-empty">
       <Icon name={q || filters.some(field => url.list(field.key).length) ? 'search' : 'check'} size={22} />
-      <p>{q ? 'Sem resultados para esta pesquisa.' : emptyState?.message ?? 'Sem resultados com os filtros atuais.'}</p>
+      <p>{q ? 'No results match your search.' : emptyState?.message ?? 'No results match the current filters.'}</p>
       {emptyState?.action}
     </div> : <div className="table-scroll" tabIndex={0} role="region" aria-label={label}>
       <table id={tableId}>
         <caption className="sr-only">{label}</caption>
         <thead><tr>{bulk && <th className="selection-cell" scope="col">
-          <input type="checkbox" aria-label="Selecionar linhas desta página" checked={allVisibleSelected} disabled={!eligible.length}
+          <input type="checkbox" aria-label="Select rows on this page" checked={allVisibleSelected} disabled={!eligible.length}
             onChange={event => select(values => event.target.checked ? [...new Set([...values, ...eligible])] : values.filter(id => !eligible.includes(id)))} />
         </th>}{columns.map(column => <th key={column.key} scope="col" className={column.align === 'right' ? 'align-right' : undefined}
           aria-sort={sort === column.key ? direction === 1 ? 'ascending' : 'descending' : undefined}>
@@ -154,7 +154,7 @@ export function DataTable<T>({
         <tbody>{visible.map(row => {
           const id = rowId(row)
           return <tr key={id} data-attention={rowAttention?.(row)}>{bulk && <td className="selection-cell">
-            {bulk.eligible(row) && <input type="checkbox" aria-label={`Selecionar ${search?.(row) ?? id}`} checked={selection.includes(id)}
+            {bulk.eligible(row) && <input type="checkbox" aria-label={`Select ${search?.(row) ?? id}`} checked={selection.includes(id)}
               onChange={event => select(values => event.target.checked ? [...values, id] : values.filter(value => value !== id))} />}
           </td>}{columns.map(column => <td key={column.key} className={column.align === 'right' ? 'align-right' : undefined}>
             {column.cell(row) ?? '—'}
@@ -164,13 +164,13 @@ export function DataTable<T>({
     </div>}
     {summary?.(ordered, selected)}
     {ordered.length > 0 && <div className="table-pagination">
-      <span>{count(start + 1)}–{count(start + visible.length)} de {count(ordered.length)}</span>
-      <label>Por página <select aria-label={`Resultados por página em ${label}`} value={size} onChange={event => set({ tamanho: event.target.value })}>
+      <span>{count(start + 1)}–{count(start + visible.length)} of {count(ordered.length)}</span>
+      <label>Per page <select aria-label={`Results per page in ${label}`} value={size} onChange={event => set({ tamanho: event.target.value })}>
         {[25, 50, 100].map(value => <option key={value}>{value}</option>)}
       </select></label>
       <div className="actions">
-        <button type="button" className="btn small-btn" aria-controls={tableId} disabled={page === 1} onClick={() => url.set({ pagina: String(page - 1) })}>Anterior</button>
-        <button type="button" className="btn small-btn" aria-controls={tableId} disabled={start + size >= ordered.length} onClick={() => url.set({ pagina: String(page + 1) })}>Seguinte</button>
+        <button type="button" className="btn small-btn" aria-controls={tableId} disabled={page === 1} onClick={() => url.set({ pagina: String(page - 1) })}>Previous</button>
+        <button type="button" className="btn small-btn" aria-controls={tableId} disabled={start + size >= ordered.length} onClick={() => url.set({ pagina: String(page + 1) })}>Next</button>
       </div>
     </div>}
   </div>

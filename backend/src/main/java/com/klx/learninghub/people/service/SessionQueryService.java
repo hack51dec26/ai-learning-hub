@@ -22,6 +22,7 @@ public class SessionQueryService {
 
     private final AppUserRoleRepository roles;
     private final EmployeeRepository employees;
+    private final com.klx.learninghub.core.service.ConfigService config;
 
     /** Sessões demo atribuídas (FD 3.9), ordenadas por role. */
     @Transactional(readOnly = true)
@@ -41,6 +42,7 @@ public class SessionQueryService {
         Employee e = employees.findById(session.employeeId()).orElseThrow();
         return new MeResponse(e.getEmployeeId(), e.getPrimaryEmail(), e.getFullName(), session.role(),
                 e.getPrimaryBu() == null ? null : e.getPrimaryBu().getBuCode(), e.getJobTitle(),
-                e.getManager() == null ? null : e.getManager().getPrimaryEmail());
+                e.getManager() == null ? null : e.getManager().getPrimaryEmail(), config.referenceDate(),
+                config.getInt(com.klx.learninghub.core.service.ConfigKey.SHORT_COURSE_MAX_HOURS));
     }
 }

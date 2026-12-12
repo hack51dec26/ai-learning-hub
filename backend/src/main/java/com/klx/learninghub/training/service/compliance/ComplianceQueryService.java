@@ -106,7 +106,12 @@ public class ComplianceQueryService {
                                Long daysToTarget, ComplianceStatus compliance) {
     }
 
-    public record TeamDeadlines(LocalDate referenceDate, int windowDays, List<DeadlineLine> overdue, List<DeadlineLine> upcoming) {
+    public record TeamPerson(Long employeeId, String fullName, String businessUnit, EmployeeStatus status,
+                             long mandatoryTrainings, long completedTrainings, long overdue, long atRisk, LocalDate nextDeadline) {
+    }
+
+    public record TeamDeadlines(LocalDate referenceDate, int windowDays, List<DeadlineLine> overdue, List<DeadlineLine> upcoming,
+                               List<TeamPerson> people) {
     }
 
     /** Obrigações em atraso e a vencer nos próximos {@code windowDays} dias dos subordinados diretos (sem os já concluídos). */
@@ -134,7 +139,14 @@ public class ComplianceQueryService {
         Comparator<DeadlineLine> byDate = Comparator.comparing(DeadlineLine::targetDate).thenComparing(DeadlineLine::fullName);
         overdue.sort(byDate);
         upcoming.sort(byDate);
-        return new TeamDeadlines(ref, Math.max(windowDays, 0), overdue, upcoming);
+        var people = ev.employees().stream().map(e -> {
+            var person = line(e, ref);
+            var trainings = e.obligations().stream().filter(o -> !o.isCertification()).toList();
+            long completed = trainings.stream().filter(o -> o.trainingStatus() == TrainingStatus.COMPLETED).count();
+            return new TeamPerson(person.employeeId(), person.fullName(), person.businessUnit(), person.status(),
+                    trainings.size(), completed, person.nonCompliant(), person.atRisk(), person.nextDeadline());
+        }).toList();
+        return new TeamDeadlines(ref, Math.max(windowDays, 0), overdue, upcoming, people);
     }
 
     /** Estados por pessoa de um escopo, sem paginar (exportações e rastreio de KPI). */
@@ -156,7 +168,7 @@ public class ComplianceQueryService {
             case MANAGER -> hierarchy.directReportIds(s.employeeId());
             default -> {
                 if (!ownAllowed || s.role() == com.klx.learninghub.shared.domain.AppRole.FINANCE) {
-                    throw new ApiException.Forbidden("O role " + s.role() + " não lista conformidade de pessoas.");
+                    throw new ApiException.Forbidden("The role " + s.role() + " cannot list employee compliance.");
                 }
                 yield Set.of(s.employeeId());
             }
@@ -205,12 +217,12 @@ public class ComplianceQueryService {
         if (ev.employees().isEmpty()) {
             // Fora da população ativa na data de referência: sem obrigações nem estado (nunca presumido conforme).
             return new EmployeeDetail(employeeId, null, null, null, false, false, EmployeeStatus.NOT_APPLICABLE,
-                    "Pessoa inativa na data de referência.", ev.referenceDate(), List.of());
+                    "The employee is inactive on the reference date.", ev.referenceDate(), List.of());
         }
         EmployeeResult e = ev.employees().get(0);
         String eligibility = e.person().businessUnit() == null
-                ? "BU primária em falta: a elegibilidade PIFOR não pode ser estabelecida (Unresolved, nunca uma isenção)."
-                : "Elegível (BU primária " + e.person().businessUnit() + ").";
+                ? "The primary business unit is missing, so PIFOR eligibility cannot be established."
+                : "Eligible (primary business unit " + e.person().businessUnit() + ").";
         return new EmployeeDetail(employeeId, e.person().fullName(), e.person().email(), e.person().businessUnit(), e.person().internal(), true,
                 e.status(), eligibility, ev.referenceDate(), e.obligations());
     }

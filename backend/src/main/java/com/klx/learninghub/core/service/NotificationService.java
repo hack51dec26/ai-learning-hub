@@ -113,7 +113,7 @@ public class NotificationService {
         int n = jdbc.update("update notification set read_at = coalesce(read_at, ?) where notification_id = ? and recipient_employee_id = ? and recipient_role = ?::app_role",
                 new Timestamp(System.currentTimeMillis()), id, s.employeeId(), s.role().name());
         if (n == 0) {
-            throw new ApiException.NotFound("Notificação não encontrada.");
+            throw new ApiException.NotFound("Notification not found.");
         }
         return view(id);
     }

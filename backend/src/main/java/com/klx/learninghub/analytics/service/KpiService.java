@@ -36,7 +36,16 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class KpiService {
 
-    public record Filter(LocalDate from, LocalDate to, String businessUnit, Boolean internal, Long employeeId) {
+    public record Filter(LocalDate from, LocalDate to, String businessUnit, Boolean internal, Long employeeId, List<String> businessUnits) {
+        public Filter(LocalDate from, LocalDate to, String businessUnit, Boolean internal, Long employeeId) {
+            this(from, to, businessUnit, internal, employeeId, List.of());
+        }
+
+        public boolean includesBusinessUnit(String bu) {
+            String name = bu == null ? "Unknown" : bu;
+            return (businessUnit == null || businessUnit.equalsIgnoreCase(name))
+                    && (businessUnits == null || businessUnits.isEmpty() || businessUnits.stream().anyMatch(name::equalsIgnoreCase));
+        }
     }
 
     public record Rate(Long numerator, Long denominator, Double percent, String display) {
@@ -178,7 +187,7 @@ public class KpiService {
                     items.add(new TraceItem(m, st.equals("NON_COMPLIANT") ? "DENOMINATOR" : "NUMERATOR"));
                 });
             }
-            default -> throw new ApiException.BadRequest("UNKNOWN_KPI", "KPI desconhecido: " + kpi + ". Valores: trainingRequests, implementedTrainings, implementationRate, "
+            default -> throw new ApiException.BadRequest("UNKNOWN_KPI", "Unknown KPI: " + kpi + ". Valid values: trainingRequests, implementedTrainings, implementationRate, "
                     + "trainingStatus, totalHours, averageHours, distinctCourses, individualParticipations, complianceRate.");
         }
         int sz = Math.min(Math.max(size, 1), 500);
@@ -211,7 +220,7 @@ public class KpiService {
         Set<Long> scope = switch (s.role()) {
             case TRAINING -> null;
             case MANAGER -> hierarchy.directReportIds(s.employeeId());
-            default -> throw new ApiException.Forbidden("Os KPIs executivos são só para TRAINING e MANAGER.");
+            default -> throw new ApiException.Forbidden("Executive KPIs are available to the Training and Manager roles.");
         };
         return build(s, f, scope);
     }
@@ -221,7 +230,7 @@ public class KpiService {
         LocalDate from = f.from() != null ? f.from() : LocalDate.of(ref.getYear(), 1, 1);
         LocalDate to = f.to() != null ? f.to() : ref;
         if (to.isBefore(from)) {
-            throw new ApiException.BadRequest("INVALID_INTERVAL", "'to' não pode ser anterior a 'from'.");
+            throw new ApiException.BadRequest("INVALID_INTERVAL", "'to' must be on or after 'from'.");
         }
         if (f.employeeId() != null) {
             access.requireView(s, f.employeeId());
@@ -282,7 +291,7 @@ public class KpiService {
         return (scope == null || scope.contains(emp))
                 && (f.employeeId() == null || f.employeeId() == emp)
                 && (f.internal() == null || f.internal() == internal)
-                && (f.businessUnit() == null || f.businessUnit().equalsIgnoreCase(bu == null ? "Unknown" : bu));
+                && f.includesBusinessUnit(bu);
     }
 
     /** Cobertura dos fornecedores: o que os extratos realmente observam. Nunca se extrapola nem se reparte o mensal do Pluralsight. */

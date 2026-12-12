@@ -349,7 +349,7 @@ class Phase5IT extends IsolatedDatabaseIT {
     @Test
     void at08_registoExigeEvidenciaEFicaPendenteSemObrigacao() throws Exception {
         mvc.perform(json(post("/api/certifications"), EMPLOYEE, "EMPLOYEE", "{\"name\":\"X\",\"obtainedDate\":\"2025-01-01\",\"roleRelevant\":true}"))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("evidência")));
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("Evidence reference is required.")));
         mvc.perform(json(post("/api/certifications"), EMPLOYEE, "EMPLOYEE", "{\"name\":\"X\",\"obtainedDate\":\"2025-01-01\",\"expirationDate\":\"2024-01-01\",\"evidenceReference\":\"e\"}"))
                 .andExpect(status().isBadRequest());
         String id = cert("Cert Pendente", "2026-12-09", true);

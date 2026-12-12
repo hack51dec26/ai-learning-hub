@@ -17,6 +17,6 @@ export interface Application {
 export const AppContext = createContext<Application | null>(null)
 export function useApp() {
   const context = useContext(AppContext)
-  if (!context) throw new Error('Sessão indisponível.')
+  if (!context) throw new Error('Session unavailable.')
   return context
 }

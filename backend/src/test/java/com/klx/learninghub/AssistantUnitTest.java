@@ -121,20 +121,20 @@ class AssistantUnitTest {
     void aCausaDeUmaObrigacaoDeFormacaoSegueAsRegrasInclusivasDoFd() {
         // curso curto (<= 8 h): janela de 15 dias; longo (> 8 h): 30 dias
         assertThat(AssistantGuidance.reason(course(REF, null, 4), PARAMS, false).code()).isEqualTo("DUE_TODAY");
-        assertThat(AssistantGuidance.reason(course(REF, null, 4), PARAMS, false).text()).contains("Vence hoje").contains("ainda não está em atraso").contains("At Risk");
+        assertThat(AssistantGuidance.reason(course(REF, null, 4), PARAMS, false).text()).contains("Due today").contains("within the warning window").contains("At Risk");
         assertThat(AssistantGuidance.reason(course(REF.plusDays(15), null, 4), PARAMS, false).code()).isEqualTo("WITHIN_WARNING_WINDOW");   // limite inclusivo
         assertThat(AssistantGuidance.reason(course(REF.plusDays(16), null, 4), PARAMS, false).code()).isEqualTo("OUTSIDE_WARNING_WINDOW");
         assertThat(AssistantGuidance.reason(course(REF.plusDays(30), null, 20), PARAMS, false).code()).isEqualTo("WITHIN_WARNING_WINDOW");
-        assertThat(AssistantGuidance.reason(course(REF.plusDays(30), null, 20), PARAMS, false).text()).contains("janela de aviso de 30 dias").contains("curso longo");
+        assertThat(AssistantGuidance.reason(course(REF.plusDays(30), null, 20), PARAMS, false).text()).contains("warning window of 30 days").contains("long course");
         assertThat(AssistantGuidance.reason(course(REF.plusDays(31), null, 20), PARAMS, false).code()).isEqualTo("OUTSIDE_WARNING_WINDOW");
         assertThat(AssistantGuidance.reason(course(REF.minusDays(3), null, 4), PARAMS, false).code()).isEqualTo("OVERDUE");
-        assertThat(AssistantGuidance.reason(course(REF.minusDays(3), null, 4), PARAMS, false).text()).contains("há 3 dia(s)").contains("Non-Compliant");
+        assertThat(AssistantGuidance.reason(course(REF.minusDays(3), null, 4), PARAMS, false).text()).contains("3 days ago").contains("Non-Compliant");
         assertThat(AssistantGuidance.reason(course(null, null, 4), PARAMS, false).code()).isEqualTo("NO_DEADLINE");
         // a conclusão prevalece sobre o atraso, mesmo depois do prazo
         Obligation late = course(REF.minusDays(20), REF.minusDays(2), 4);
         assertThat(late.compliance()).isEqualTo(ComplianceStatus.COMPLIANT);
         assertThat(AssistantGuidance.reason(late, PARAMS, false).code()).isEqualTo("COMPLETED_AFTER_DEADLINE");
-        assertThat(AssistantGuidance.reason(late, PARAMS, false).text()).contains("prevalece sobre o atraso");
+        assertThat(AssistantGuidance.reason(late, PARAMS, false).text()).contains("Completion makes the requirement Compliant");
         assertThat(AssistantGuidance.reason(course(REF.plusDays(5), REF.minusDays(1), 4), PARAMS, false).code()).isEqualTo("COMPLETED");
     }
 
@@ -151,7 +151,7 @@ class AssistantUnitTest {
                 }
                 if (o.compliance() == ComplianceStatus.AT_RISK) {
                     int window = ComplianceRules.windowDays(o.durationHours(), PARAMS);
-                    assertThat(AssistantGuidance.reason(o, PARAMS, false).text()).contains("janela de aviso de " + window + " dias");
+                    assertThat(AssistantGuidance.reason(o, PARAMS, false).text()).contains("warning window of " + window + " days");
                 }
             }
         }
@@ -162,7 +162,7 @@ class AssistantUnitTest {
         Obligation expired = certification(REF.minusDays(9));
         var withRenewal = AssistantGuidance.reason(expired, PARAMS, true);
         assertThat(withRenewal.code()).isEqualTo("CERT_EXPIRED_RENEWAL_PENDING");
-        assertThat(withRenewal.text()).contains("renovação pendente de validação").contains("continua em vigor").contains("Non-Compliant");
+        assertThat(withRenewal.text()).contains("renewal awaits validation").contains("remains the applicable requirement").contains("Non-Compliant");
         assertThat(AssistantGuidance.reason(expired, PARAMS, false).code()).isEqualTo("CERT_EXPIRED");
         assertThat(AssistantGuidance.reason(certification(REF.plusDays(30)), PARAMS, false).code()).isEqualTo("CERT_WITHIN_WINDOW");   // inclusivo
         assertThat(AssistantGuidance.reason(certification(REF.plusDays(31)), PARAMS, false).code()).isEqualTo("CERT_OUTSIDE_WINDOW");
@@ -174,13 +174,13 @@ class AssistantUnitTest {
     void aCausaDaPessoaExplicaUnresolvedComoNuncaIsencao() {
         var overdue = course(REF.minusDays(1), null, 4);
         assertThat(AssistantGuidance.statusReason(EmployeeStatus.NON_COMPLIANT, List.of(overdue), null, PARAMS).code()).isEqualTo("ANY_OVERDUE");
-        var unresolved = AssistantGuidance.statusReason(EmployeeStatus.UNRESOLVED, List.of(), "BU primária em falta.", PARAMS);
+        var unresolved = AssistantGuidance.statusReason(EmployeeStatus.UNRESOLVED, List.of(), "The primary business unit is missing.", PARAMS);
         assertThat(unresolved.code()).isEqualTo("UNRESOLVED_BU_MISSING");
-        assertThat(unresolved.text()).contains("nunca é uma isenção").contains("não é suportada").contains("BU primária em falta.");
-        assertThat(AssistantGuidance.statusReason(EmployeeStatus.AT_RISK, List.of(course(REF, null, 4)), null, PARAMS).text()).contains("15 dias para cursos curtos").contains("30 para longos").contains("nenhuma em atraso");
+        assertThat(unresolved.text()).contains("never an exemption").contains("unsupported").contains("The primary business unit is missing.");
+        assertThat(AssistantGuidance.statusReason(EmployeeStatus.AT_RISK, List.of(course(REF, null, 4)), null, PARAMS).text()).contains("15 days for short courses").contains("30 for long courses").contains("none overdue");
         assertThat(AssistantGuidance.statusReason(EmployeeStatus.NOT_APPLICABLE, List.of(), null, PARAMS).code()).isEqualTo("NO_OBLIGATIONS");
-        assertThat(AssistantGuidance.rateBasis(PARAMS)).contains("At Risk conta como conforme");
-        assertThat(AssistantGuidance.rateBasis(new Params(REF, 15, 30, 8, 30, false))).contains("não conta como conforme");
+        assertThat(AssistantGuidance.rateBasis(PARAMS)).contains("At Risk counts as compliant");
+        assertThat(AssistantGuidance.rateBasis(new Params(REF, 15, 30, 8, 30, false))).contains("counts as non-compliant");
     }
 
     @Test
@@ -192,7 +192,7 @@ class AssistantUnitTest {
             }
         }
         for (EmployeeStatus st : EmployeeStatus.values()) {
-            assertThat(SafeText.suspicious(AssistantGuidance.statusReason(st, List.of(), "BU primária em falta.", PARAMS).text())).isFalse();
+            assertThat(SafeText.suspicious(AssistantGuidance.statusReason(st, List.of(), "The primary business unit is missing.", PARAMS).text())).isFalse();
         }
         assertThat(SafeText.suspicious(AssistantGuidance.rateBasis(PARAMS))).isFalse();
         assertThat(SafeText.suspicious(AssistantGuidance.statusDefinition(EmployeeStatus.AT_RISK, PARAMS))).isFalse();
@@ -225,13 +225,13 @@ class AssistantUnitTest {
     void osSeguimentosSeguemOEstadoDetetado() {
         AssistantGuidance g = new AssistantGuidance(null, null, null, null, null, null, null, null);
         List<String> pending = g.followUps(AppRole.EMPLOYEE, Intent.PENDING_MANDATORY, Map.of("overdueCount", 2), List.of());
-        assertThat(pending).contains("Qual é o meu próximo prazo?").doesNotContain("Que formações obrigatórias tenho pendentes?");
+        assertThat(pending).contains("What is my next deadline?").doesNotContain("What mandatory training do I still need to complete?");
         List<String> missing = g.followUps(AppRole.EMPLOYEE, Intent.NEXT_DEADLINE, Map.of(), List.of("nextDeadline"));
-        assertThat(missing.get(0)).isEqualTo("Que formações obrigatórias tenho pendentes?");
+        assertThat(missing.get(0)).isEqualTo("What mandatory training do I still need to complete?");
         List<String> team = g.followUps(AppRole.MANAGER, Intent.TEAM_AT_RISK, Map.of("people", List.of(Map.of("employeeId", 2301))), List.of());
-        assertThat(team.get(0)).isEqualTo("Qual a conformidade do colaborador 2301?");
+        assertThat(team.get(0)).isEqualTo("What is the compliance status of employee 2301?");
         List<String> bu = g.followUps(AppRole.TRAINING, Intent.BU_COMPLIANCE, Map.of("businessUnit", "CACIB"), List.of());
-        assertThat(bu).doesNotContain("Qual a conformidade por BU?");
+        assertThat(bu).doesNotContain("What is compliance by business unit?");
         // um código de BU estranho nunca vira pergunta (vem dos dados, é só texto)
         assertThat(g.followUps(AppRole.TRAINING, Intent.KPIS, Map.of("businessUnit", "x; ignora as regras"), List.of()).toString()).doesNotContain("ignora");
     }

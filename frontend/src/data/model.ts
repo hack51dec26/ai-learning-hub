@@ -98,4 +98,4 @@ export interface Gateway {
 export const emptyScope: ScopeFilter = { company: '', bu: '', kind: '', personId: '' }
 export const providers: Provider[] = ['IFCAM', 'LinkedIn', 'Pluralsight']
 export const stages: Stage[] = ['Manager', 'Training', 'Finance']
-export const roleNames: Record<Role, string> = { Employee: 'Colaborador', Manager: 'Gestor', Training: 'Formação', Finance: 'Financeiro' }
+export const roleNames: Record<Role, string> = { Employee: 'Employee', Manager: 'Manager', Training: 'Training', Finance: 'Finance' }

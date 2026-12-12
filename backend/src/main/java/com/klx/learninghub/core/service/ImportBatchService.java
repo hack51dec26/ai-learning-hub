@@ -81,12 +81,19 @@ public class ImportBatchService {
 
     @Transactional(readOnly = true)
     public ImportBatch get(Long id) {
-        return batches.findById(id).orElseThrow(() -> new ApiException.NotFound("Lote de importação inexistente: " + id));
+        return batches.findById(id).orElseThrow(() -> new ApiException.NotFound("Import batch not found: " + id));
     }
 
     @Transactional(readOnly = true)
     public Page<ImportDiagnostic> searchDiagnostics(Long batchId, DiagnosticSeverity severity, String code, Boolean resolved, int page, int size) {
         return diagnostics.search(batchId, severity, code, resolved, PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 200)));
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Long> countsBySeverity(Long batchId) {
+        Map<String, Long> counts = new LinkedHashMap<>();
+        diagnostics.summarize(batchId).forEach(row -> counts.merge(((DiagnosticSeverity) row[1]).name(), (Long) row[2], Long::sum));
+        return counts;
     }
 
     /** Contagem de diagnósticos de um lote por código. */

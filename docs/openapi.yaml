@@ -504,6 +504,18 @@ paths:
         restantes veem apenas os ativos)
       operationId: search_2
       parameters:
+      - name: shortCourse
+        in: query
+        required: false
+        schema:
+          type: boolean
+      - name: courseIds
+        in: query
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
       - name: q
         in: query
         required: false
@@ -1141,6 +1153,13 @@ paths:
         \ e pessoa; TRAINING: empresa; MANAGER: equipa"
       operationId: kpis
       parameters:
+      - name: businessUnits
+        in: query
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
       - name: from
         in: query
         required: false
@@ -1184,6 +1203,13 @@ paths:
         filtros do KPI)
       operationId: trace
       parameters:
+      - name: businessUnits
+        in: query
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
       - name: kpi
         in: query
         required: true
@@ -1550,6 +1576,13 @@ paths:
         o, sem nome nem email (auditada)"
       operationId: learning
       parameters:
+      - name: businessUnits
+        in: query
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
       - name: from
         in: query
         required: false
@@ -1588,6 +1621,13 @@ paths:
         \ (auditada)"
       operationId: compliance
       parameters:
+      - name: businessUnits
+        in: query
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
       - name: businessUnit
         in: query
         required: false
@@ -1931,6 +1971,11 @@ paths:
         ão e período (mais recentes primeiro)"
       operationId: search_4
       parameters:
+      - name: actorRole
+        in: query
+        required: false
+        schema:
+          type: string
       - name: entityType
         in: query
         required: false
@@ -2344,6 +2389,12 @@ components:
     RequestView:
       type: object
       properties:
+        employeeName:
+          type: string
+        businessUnit:
+          type: string
+        provider:
+          type: string
         requestId:
           type: string
         employeeId:
@@ -2426,6 +2477,12 @@ components:
     View:
       type: object
       properties:
+        employeeName:
+          type: string
+        businessUnit:
+          type: string
+        expiryStatus:
+          type: string
         notificationId:
           type: integer
           format: int64
@@ -2994,6 +3051,12 @@ components:
     MovementView:
       type: object
       properties:
+        employeeName:
+          type: string
+        changedFields:
+          type: array
+          items:
+            type: string
         movementId:
           type: string
         scenario:
@@ -3075,6 +3138,11 @@ components:
     MeResponse:
       type: object
       properties:
+        referenceDate:
+          type: string
+          format: date
+        shortCourseMaxHours:
+          type: integer
         employeeId:
           type: integer
           format: int64
@@ -3290,6 +3358,10 @@ components:
     BatchResponse:
       type: object
       properties:
+        diagnosticsBySeverity:
+          type: object
+          additionalProperties:
+            type: integer
         importBatchId:
           type: integer
           format: int64
@@ -3455,15 +3527,45 @@ components:
     TeamDashboard:
       type: object
       properties:
+        remindedEmployees:
+          type: array
+          items:
+            type: integer
         team:
           $ref: "#/components/schemas/TeamView"
         deadlines:
           $ref: "#/components/schemas/TeamDeadlines"
         reminderAction:
           type: string
+    TeamPerson:
+      type: object
+      properties:
+        employeeId:
+          type: integer
+        fullName:
+          type: string
+        businessUnit:
+          type: string
+        status:
+          type: string
+        mandatoryTrainings:
+          type: integer
+        completedTrainings:
+          type: integer
+        overdue:
+          type: integer
+        atRisk:
+          type: integer
+        nextDeadline:
+          type: string
+          format: date
     TeamDeadlines:
       type: object
       properties:
+        people:
+          type: array
+          items:
+            $ref: "#/components/schemas/TeamPerson"
         referenceDate:
           type: string
           format: date
@@ -3544,6 +3646,10 @@ components:
     EmployeeDashboard:
       type: object
       properties:
+        courseUrls:
+          type: object
+          additionalProperties:
+            type: string
         compliance:
           $ref: "#/components/schemas/EmployeeDetail"
         obligations:

@@ -36,9 +36,9 @@ public class KpiController {
     @GetMapping("/kpis")
     public KpiService.Kpis kpis(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-                                @RequestParam(required = false) String businessUnit, @RequestParam(required = false) Boolean internal,
+                                @RequestParam(required = false) String businessUnit, @RequestParam(required = false) java.util.List<String> businessUnits, @RequestParam(required = false) Boolean internal,
                                 @RequestParam(required = false) Long employeeId) {
-        return kpis.compute(currentSession.require(), new KpiService.Filter(from, to, businessUnit, internal, employeeId));
+        return kpis.compute(currentSession.require(), new KpiService.Filter(from, to, businessUnit, internal, employeeId, businessUnits));
     }
 
     @Operation(summary = "Rastreio de um KPI até aos registos do numerador e do denominador (mesmos filtros do KPI)")
@@ -46,24 +46,24 @@ public class KpiController {
     @GetMapping("/kpis/trace")
     public Map<String, Object> trace(@RequestParam String kpi, @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-                                     @RequestParam(required = false) String businessUnit, @RequestParam(required = false) Boolean internal,
+                                     @RequestParam(required = false) String businessUnit, @RequestParam(required = false) java.util.List<String> businessUnits, @RequestParam(required = false) Boolean internal,
                                      @RequestParam(required = false) Long employeeId, @RequestParam(defaultValue = "0") int page,
                                      @RequestParam(defaultValue = "100") int size) {
-        return kpis.trace(currentSession.require(), new KpiService.Filter(from, to, businessUnit, internal, employeeId), kpi, page, size);
+        return kpis.trace(currentSession.require(), new KpiService.Filter(from, to, businessUnit, internal, employeeId, businessUnits), kpi, page, size);
     }
 
     @Operation(summary = "Exportação de conformidade no escopo da sessão, sem nome nem email (auditada)")
     @GetMapping("/exports/compliance.csv")
-    public ResponseEntity<byte[]> compliance(@RequestParam(required = false) String businessUnit, @RequestParam(required = false) Boolean internal) {
-        return csv(exports.complianceCsv(currentSession.require(), businessUnit, internal), "compliance.csv");
+    public ResponseEntity<byte[]> compliance(@RequestParam(required = false) String businessUnit, @RequestParam(required = false) java.util.List<String> businessUnits, @RequestParam(required = false) Boolean internal) {
+        return csv(exports.complianceCsv(currentSession.require(), businessUnit, internal, businessUnits), "compliance.csv");
     }
 
     @Operation(summary = "Exportação de atividade de aprendizagem no escopo e intervalo da sessão, sem nome nem email (auditada)")
     @GetMapping("/exports/learning.csv")
     public ResponseEntity<byte[]> learning(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-                                           @RequestParam(required = false) String businessUnit, @RequestParam(required = false) Boolean internal) {
-        return csv(exports.learningCsv(currentSession.require(), new KpiService.Filter(from, to, businessUnit, internal, null)), "learning.csv");
+                                           @RequestParam(required = false) String businessUnit, @RequestParam(required = false) java.util.List<String> businessUnits, @RequestParam(required = false) Boolean internal) {
+        return csv(exports.learningCsv(currentSession.require(), new KpiService.Filter(from, to, businessUnit, internal, null, businessUnits)), "learning.csv");
     }
 
     private static ResponseEntity<byte[]> csv(byte[] body, String name) {
