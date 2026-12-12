@@ -96,7 +96,7 @@ public class Narrator {
      * Só se aceita essa palavra se o sistema marcou realmente algo como indisponível ({@code dadosIndisponiveis}).
      */
     static boolean contradictsAvailability(String text, Map<String, Object> facts) {
-        boolean says = Pattern.compile("(?i)unavailable|no (data|information)|indispon[ií]vel|n[ãa]o (h[áa]|existe|tenho) (dados|informa)").matcher(text).find();
+        boolean says = Pattern.compile("(?i)unavailable|no (data|information)|indispon[ií]vel|unavailable|n[ãa]o (h[áa]|existe|tenho) (dados|informa)|no data (is )?available").matcher(text).find();
         Object marked = facts.get("dadosIndisponiveis");
         boolean hasMarked = marked instanceof java.util.Collection<?> c && !c.isEmpty();
         return says && !hasMarked;

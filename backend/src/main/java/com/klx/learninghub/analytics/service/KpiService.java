@@ -160,7 +160,7 @@ public class KpiService {
             }
             case "totalHours", "averageHours" -> {
                 definition = kpi.equals("totalHours") ? "Soma das horas observadas dos registos datados no intervalo."
-                        : "Horas observadas ÷ pessoas ativas do escopo (inclui quem não tem atividade). Os registos são o numerador; as pessoas, o denominador.";
+                        : "Horas observadas ÷ pessoas ativas do escopo (including employees with no recorded activity). The records are the numerator; the people are the denominator.";
                 d.activity().forEach(a -> items.add(new TraceItem(actMap(a), "NUMERATOR")));
                 if (kpi.equals("averageHours")) {
                     d.people().forEach(p -> items.add(new TraceItem(Map.of("employeeId", p.employeeId(), "businessUnit", p.businessUnit() == null ? "Unknown" : p.businessUnit()), "DENOMINATOR")));
@@ -306,7 +306,7 @@ public class KpiService {
             LocalDate max = rs.getObject(4, LocalDate.class);
             boolean covers = min != null && !min.isAfter(from) && !max.isBefore(to);
             out.add(new Coverage(rs.getString(1), rs.getLong(2), min, max, rs.getLong(5), periods.getOrDefault(rs.getString(1), List.of()), covers,
-                    covers ? "Observações cobrem o intervalo." : "Observações não cobrem todo o intervalo: os totais são o observado, sem extrapolação nem tendências anuais."));
+                    covers ? "Observações cobrem o intervalo." : "Observations do not cover the whole interval: totals reflect the recorded activity, with no extrapolation or year-over-year comparisons."));
         });
         return out;
     }

@@ -131,7 +131,7 @@ public class AssistantService {
 
     private Answer answer(Session s, String question, LocalDate ref, Ctx ctx) {
         if (SafeText.suspicious(question)) {
-            ctx.warnings.add("A pergunta parecia conter instruções e foi tratada apenas como texto: só escolhe uma intenção, nunca altera regras nem permissões.");
+            ctx.warnings.add("The question appeared to contain instructions and was treated as plain text: it only selects an intent and never changes rules or permissions.");
         }
         // 1) O que a pessoa quer, pelo SIGNIFICADO da pergunta (modelo local, sem dados). O modelo nunca decide permissões: só escolhe uma opção de uma
         //    lista fechada e diz se a pergunta é sobre outra pessoa. Sem modelo (ou com uma resposta inválida) recorre-se às palavras-chave, só como contingência.
@@ -237,7 +237,7 @@ public class AssistantService {
     private Built own(Session s, Long employeeId, Intent intent, Ctx ctx, boolean self, QuestionSlots sl) {
         var d = compliance.employee(s, employeeId);   // aplica EmployeeAccess: nunca devolve alguém fora do escopo
         ctx.sources.add(self ? "GET /api/compliance/me" : "GET /api/compliance/employees/{id}");
-        String who = self ? "Você" : ctx.c(d.fullName(), "fullName") == null ? "A pessoa" : ctx.c(d.fullName(), "fullName");
+        String who = self ? "You" : ctx.c(d.fullName(), "fullName") == null ? "The person" : ctx.c(d.fullName(), "fullName");
         Params params = guidance.params();
         Set<String> renewals = guidance.pendingRenewals(s, employeeId);   // renovações à espera de validação: a anterior continua em vigor
         List<Obligation> pending = d.obligations().stream().filter(AssistantGuidance::isPending).toList();
@@ -264,22 +264,22 @@ public class AssistantService {
                     facts.put("pending", items);
                 }
                 if (pending.isEmpty()) {
-                    return new Built(who + " não tem formações obrigatórias pendentes na data de referência " + fmt(d.referenceDate()) + ".", facts);
+                    return new Built(who + (self ? " have" : " has") + " no pending mandatory training on the reference date " + fmt(d.referenceDate()) + ".", facts);
                 }
                 String what = switch (sl.filter()) {
-                    case ALL -> "obrigação(ões) pendente(s)";
-                    case OVERDUE -> "obrigação(ões) em atraso";
-                    case AT_RISK -> "obrigação(ões) em risco";
+                    case ALL -> "pending requirements";
+                    case OVERDUE -> "overdue requirements";
+                    case AT_RISK -> "at-risk requirements";
                 };
                 if (view.isEmpty()) {
-                    return new Built(who + " não tem " + what.replace("(ões)", "ões").replace("(s)", "s") + " (tem " + pending.size() + " pendente(s) no total).", facts);
+                    return new Built(who + (self ? " have no " : " has no ") + what + " (" + pending.size() + " pending in total).", facts);
                 }
-                String split = sl.filter() == QuestionSlots.Filter.ALL ? " (" + overdue + " em atraso, " + atRisk + " em risco)" : "";
+                String split = sl.filter() == QuestionSlots.Filter.ALL ? " (" + overdue + " overdue, " + atRisk + " at risk)" : "";
                 if (sl.count()) {
-                    return new Built(who + " tem " + view.size() + " " + what + split + ".", facts);
+                    return new Built(who + (self ? " have " : " has ") + view.size() + " " + what + split + ".", facts);
                 }
-                StringBuilder t = new StringBuilder(who + " tem " + view.size() + " " + what + split + (view.size() > items.size() ? "; a mostrar " + items.size() + ": " : ": "));
-                t.append(String.join("; ", items.stream().map(i -> i.get("title") + " (prazo " + (i.get("targetDate") == null ? "indisponível" : fmt((LocalDate) i.get("targetDate"))) + ")").toList())).append('.');
+                StringBuilder t = new StringBuilder(who + (self ? " have " : " has ") + view.size() + " " + what + split + (view.size() > items.size() ? "; showing " + items.size() + ": " : ": "));
+                t.append(String.join("; ", items.stream().map(i -> i.get("title") + " (due " + (i.get("targetDate") == null ? "unavailable" : fmt((LocalDate) i.get("targetDate"))) + ")").toList())).append('.');
                 items.stream().filter(i -> i.get("targetDate") == null).forEach(i -> ctx.unavailable.add("targetDate:" + i.get("title")));
                 return new Built(t.toString(), facts);
             }
@@ -290,8 +290,8 @@ public class AssistantService {
                 if (next == null) {
                     ctx.unavailable.add("nextDeadline");
                     facts.put("nextDeadline", null);
-                    return new Built("Próximo prazo: indisponível, não há obrigações pendentes com prazo futuro."
-                            + (overdue > 0 ? " Há " + overdue + " obrigação(ões) já em atraso." : ""), facts);
+                    return new Built("Next deadline: unavailable, there are no pending obligations with a future deadline."
+                            + (overdue > 0 ? " " + overdue + " obligation(s) are already overdue." : ""), facts);
                 }
                 facts.put("nextDeadline", item(next, params, renewals, ctx));
                 return new Built("O próximo prazo é " + fmt(next.targetDate()) + ", para «" + ctx.c(next.title(), "title") + "» (" + next.daysToTarget() + " dia(s))."
@@ -309,7 +309,7 @@ public class AssistantService {
                 if (d.status() == EmployeeStatus.UNRESOLVED || d.status() == EmployeeStatus.NOT_APPLICABLE) {
                     ctx.unavailable.add("complianceRate");
                     facts.put("note", d.eligibility());
-                    return new Built("Estado de conformidade: " + label(d.status()) + ". Taxa indisponível: " + d.eligibility(), facts);
+                    return new Built("Compliance status: " + label(d.status()) + ". Rate unavailable: " + d.eligibility(), facts);
                 }
                 return new Built(who + (self ? " está" : " está") + " " + label(d.status()) + ": " + d.obligations().size() + " obrigação(ões), " + ok
                         + " conforme(s), " + atRisk + " em risco, " + overdue + " em atraso.", facts);
@@ -334,10 +334,10 @@ public class AssistantService {
         facts.put("complianceNote", COMPLIANCE_NOTE);
         if (recs.isEmpty()) {
             ctx.unavailable.add("recommendations");
-            return new Built("Não tem recomendações de cursos neste momento. As recomendações não contam para a conformidade.", facts);
+            return new Built("You have no course recommendations at the moment. Recommendations do not affect compliance.", facts);
         }
         return new Built("Tem " + recs.size() + " recomendação(ões): " + String.join("; ", items.stream().map(i -> i.get("title") + (Boolean.TRUE.equals(i.get("accepted")) ? " (aceite)" : "")).toList())
-                + ". As recomendações não contam para a conformidade.", facts);
+                + ". Recommendations do not affect compliance.", facts);
     }
 
     private Built team(Session s, EmployeeStatus status, Ctx ctx, QuestionSlots sl) {
@@ -365,9 +365,9 @@ public class AssistantService {
             return new Built("Nenhum subordinado direto está " + name + " na data de referência.", facts);
         }
         if (sl.count()) {
-            return new Built(lines.size() + " subordinado(s) direto(s) " + name + ".", facts);
+            return new Built(lines.size() + " direct report(s) " + name + ".", facts);
         }
-        return new Built(lines.size() + " subordinado(s) direto(s) " + name + (lines.size() > items.size() ? "; a mostrar " + items.size() : "") + ": " + String.join("; ", items.stream().map(i -> i.get("fullName") + (i.get("nextDeadline") == null ? "" : " (próximo prazo " + fmt((LocalDate) i.get("nextDeadline")) + ")")).toList()) + ".", facts);
+        return new Built(lines.size() + " direct report(s) " + name + (lines.size() > items.size() ? "; showing " + items.size() : "") + ": " + String.join("; ", items.stream().map(i -> i.get("fullName") + (i.get("nextDeadline") == null ? "" : " (próximo prazo " + fmt((LocalDate) i.get("nextDeadline")) + ")")).toList()) + ".", facts);
     }
 
     private Built teamCompliance(Session s, Ctx ctx) {
@@ -384,7 +384,7 @@ public class AssistantService {
         facts.put("obligationRate", rate(t.rates().obligation()));
         facts.put("trainingRate", rate(t.rates().training()));
         facts.put("rateReason", AssistantGuidance.rateBasis(guidance.params()));
-        facts.put("unresolvedReason", "Unresolved: BU primária em falta ou não suportada; a elegibilidade não é estabelecida e nunca é tratada como isenção.");
+        facts.put("unresolvedReason", "Unresolved: the primary business unit is missing or unsupported; eligibility is not established and Unresolved is never an exemption.");
         return new Built("A equipa tem " + t.directReports() + " subordinados diretos: " + t.employees().compliant() + " Compliant, " + t.employees().atRisk() + " At Risk, "
                 + t.employees().nonCompliant() + " Non-Compliant. Taxa por pessoa: " + t.rates().employee().display() + " (" + t.rates().employee().numerator() + "/" + t.rates().employee().denominator()
                 + "); por obrigação: " + t.rates().obligation().display() + "; por formação: " + t.rates().training().display() + ".", facts);
@@ -402,7 +402,7 @@ public class AssistantService {
             if (r == null) {
                 ctx.unavailable.add("businessUnit:" + bu);
                 facts.put("reason", "Sem pessoas ativas nesta BU na data de referência: não há denominador, por isso a taxa não existe.");
-                return new Built("Conformidade da BU " + bu + ": indisponível (sem pessoas ativas nessa BU).", facts);
+                return new Built("Conformidade da BU " + bu + ": unavailable (no active people in that business unit).", facts);
             }
             facts.put("businessUnit", bu);
             facts.put("employeeRate", rate(r.employee()));
@@ -424,7 +424,7 @@ public class AssistantService {
         facts.put("businessUnits", list);
         facts.put("rateReason", AssistantGuidance.rateBasis(guidance.params()));
         if (sum.byBusinessUnit().containsKey("Unknown")) {
-            facts.put("unknownBuReason", "As pessoas sem BU primária (ou com BU não suportada) aparecem em «Unknown» e ficam Unresolved: a elegibilidade não é estabelecida e nunca é tratada como isenção.");
+            facts.put("unknownBuReason", "People without a primary business unit (or with an unsupported one) appear under “Unknown” and are Unresolved: eligibility is not established and Unresolved is never an exemption.");
         }
         return new Built("Empresa: taxa por pessoa " + sum.rates().employee().display() + " (" + sum.rates().employee().numerator() + "/" + sum.rates().employee().denominator() + "). "
                 + "Por BU (pessoa): " + String.join("; ", sum.byBusinessUnit().entrySet().stream().map(e -> e.getKey() + " " + e.getValue().employee().display()).toList()) + ".", facts);
@@ -465,7 +465,7 @@ public class AssistantService {
         Map<String, Object> facts = new LinkedHashMap<>();
         if (runs.isEmpty()) {
             ctx.unavailable.add("ifcamRun");
-            return new Built("Alterações IFCAM: indisponível, ainda não houve nenhuma sincronização do diretório.", facts);
+            return new Built("IFCAM changes: unavailable, the directory has not been synchronised yet.", facts);
         }
         var run = ifcam.run(runs.get(0).runId());
         Map<String, Object> counts = (Map<String, Object>) run.summary().get("counts");
@@ -498,7 +498,7 @@ public class AssistantService {
         facts.put("employeeComplianceRate", rate(k.compliance().rates().employee()));
         facts.put("rateReason", AssistantGuidance.rateBasis(guidance.params()));
         if (k.coverage().stream().anyMatch(c -> !c.coversInterval())) {
-            facts.put("coverageNote", "Os extratos não cobrem todo o intervalo: os totais são o observado, sem extrapolação.");
+            facts.put("coverageNote", "The extracts do not cover the whole interval: totals reflect the recorded activity, with no extrapolation.");
         }
         return new Built("Entre " + fmt(k.from()) + " e " + fmt(k.to()) + " (" + k.scope() + "): " + k.trainingRequests() + " pedidos, " + k.approvedRequests() + " aprovados, "
                 + k.implementedTrainings() + " implementados (taxa " + k.implementationRate().display() + "); " + k.totalTrainingHours().total().toPlainString() + " h observadas, média "
@@ -547,19 +547,19 @@ public class AssistantService {
         facts.put("complianceNote", COMPLIANCE_NOTE);
         if (ranked.isEmpty()) {
             ctx.unavailable.add("catalogMatch");
-            return new Built(terms.isEmpty() ? "Indique um tema (por exemplo «cursos de Java») para eu procurar no catálogo."
-                    : "Nenhum curso ativo do catálogo corresponde a esse tema. Não invento sugestões fora do catálogo.", facts);
+            return new Built(terms.isEmpty() ? "Enter a topic (for example “Java courses”) so I can search the catalogue."
+                    : "No active courses in the catalogue match that topic. I do not invent suggestions outside the catalogue.", facts);
         }
-        return new Built((asked.isEmpty() ? "Com base nas suas obrigações pendentes, do catálogo ativo: " : "Do catálogo ativo: ")
+        return new Built((asked.isEmpty() ? "Based on your pending requirements, from the active catalogue: " : "From the active catalogue: ")
                 + String.join("; ", ranked.stream().map(sg -> ctx.c(sg.course().getTitle(), "title") + " (" + sg.course().getProvider() + ", " + costText(sg.course()) + ", "
                 + sg.course().getExternalUrl() + ")").toList()) + ". " + COMPLIANCE_NOTE, facts);
     }
 
     private static final int QUESTION_WEIGHT = 3;
-    static final String COMPLIANCE_NOTE = "Recomendações e inscrições voluntárias não alteram o denominador da conformidade.";
+    static final String COMPLIANCE_NOTE = "Recommendations and voluntary enrolments do not affect the compliance calculation.";
 
     private static String costText(Course c) {
-        return CatalogService.isFree(c) ? "gratuito" : "custo " + c.getCostEur().toPlainString() + " EUR";
+        return CatalogService.isFree(c) ? "free" : "cost " + c.getCostEur().toPlainString() + " EUR";
     }
 
     /** Temas de um texto: palavras com 4+ letras, sem palavras vazias, sem repetições, na ordem em que aparecem. */
@@ -575,8 +575,8 @@ public class AssistantService {
         Map<String, Object> m = courseFact(c, ctx);
         boolean free = CatalogService.isFree(c);
         m.put("free", free);
-        m.put("costNote", free ? "Gratuito" : "Custo " + c.getCostEur().toPlainString() + " EUR");
-        m.put("enrolment", free ? "Inscrição voluntária, sem aprovação." : "Exige um pedido de aprovação.");
+        m.put("costNote", free ? "Free" : "Cost " + c.getCostEur().toPlainString() + " EUR");
+        m.put("enrolment", free ? "Voluntary enrolment, without approval." : "Requires an approval request.");
         List<String> matched = new ArrayList<>();
         List<String> why = new ArrayList<>();
         // a razão diz de onde veio cada termo: da pergunta, ou do perfil (obrigação pendente / learning path) que só reforça o ranking
@@ -588,8 +588,8 @@ public class AssistantService {
             matched.add(match.term().text());
             String origin = match.term().origin();
             why.add("QUESTION".equals(origin)
-                    ? "Corresponde ao termo «" + match.term().text() + "» da pergunta (" + fields(match.fields()) + ")."
-                    : "Relacionado com o seu perfil: " + (SafeText.suspicious(origin) ? SafeText.PLACEHOLDER : origin) + " (termo «" + match.term().text() + "», " + fields(match.fields()) + ").");
+                    ? "Matches the term “" + match.term().text() + "” from the question (" + fields(match.fields()) + ")."
+                    : "Related to your profile: " + (SafeText.suspicious(origin) ? SafeText.PLACEHOLDER : origin) + " (termo «" + match.term().text() + "», " + fields(match.fields()) + ").");
         }
         boolean obligation = ownCourses.contains(c.getCourseId());
         if (obligation) {
@@ -623,7 +623,7 @@ public class AssistantService {
         impl.put("implementedTrainings", k.implementedTrainings());
         impl.put("implementationRate", k.implementationRate().display());
         out.add(new Insight("IMPLEMENTATION", "Implementação dos pedidos aprovados",
-                k.approvedRequests() == 0 ? "Sem pedidos aprovados no intervalo: taxa de implementação indisponível (N/A)."
+                k.approvedRequests() == 0 ? "No approved requests in the interval: implementation rate unavailable (N/A)."
                         : k.implementedTrainings() + " de " + k.approvedRequests() + " pedidos aprovados têm atividade ligada (taxa " + k.implementationRate().display() + ").",
                 impl, k.approvedRequests() > k.implementedTrainings() ? "Pedir evidência de atividade dos aprovados ainda sem implementação." : null, null));
 
@@ -665,7 +665,7 @@ public class AssistantService {
             ev.put("overdueObligations", dl.overdue().size());
             ev.put("upcomingObligations", dl.upcoming().size());
             ev.put("windowDays", dl.windowDays());
-            ev.put("reason", "Prazos que vencem entre a data de referência e " + dl.windowDays() + " dias depois, limites inclusivos; as obrigações já concluídas não contam e as de prazo anterior estão em atraso.");
+            ev.put("reason", "Deadlines falling between the reference date and " + dl.windowDays() + " days later, inclusive; completed obligations do not count and earlier deadlines are overdue.");
             out.add(new Insight("TEAM_DEADLINES", "Prazos da equipa", dl.overdue().size() + " obrigações em atraso e " + dl.upcoming().size() + " a vencer nos próximos " + dl.windowDays() + " dias.", ev,
                     "Acompanhar primeiro quem tem prazos a vencer.", null));
         }
@@ -675,7 +675,7 @@ public class AssistantService {
         hrs.put("distinctCourses", k.distinctCourses());
         hrs.put("individualParticipations", k.individualParticipations());
         out.add(new Insight("LEARNING_ACTIVITY", "Atividade de aprendizagem", k.totalTrainingHours().total().toPlainString() + " h observadas, " + k.individualParticipations()
-                + " participações em " + k.distinctCourses() + " cursos distintos; média " + k.averageTrainingHours().display() + " h por pessoa (inclui quem não tem atividade).", hrs, null, null));
+                + " participations in " + k.distinctCourses() + " distinct courses; average " + k.averageTrainingHours().display() + " h per person (including employees with no recorded activity).", hrs, null, null));
         for (var c : k.coverage()) {
             if (!c.coversInterval()) {
                 Map<String, Object> ev = new LinkedHashMap<>();
@@ -683,7 +683,7 @@ public class AssistantService {
                 ev.put("firstActivity", c.firstActivity());
                 ev.put("lastActivity", c.lastActivity());
                 out.add(new Insight("COVERAGE_" + c.provider(), "Cobertura limitada: " + c.provider(),
-                        "Os registos de " + c.provider() + " vão de " + fmt(c.firstActivity()) + " a " + fmt(c.lastActivity()) + ": não dá para inferir tendências anuais.", ev, null, null));
+                        "The " + c.provider() + " records run from " + fmt(c.firstActivity()) + " to " + fmt(c.lastActivity()) + ": year-over-year comparisons cannot be inferred.", ev, null, null));
             }
         }
         List<AssistantGuidance.Action> actions = guidance.actions(s, ctx.warnings);
@@ -906,6 +906,6 @@ public class AssistantService {
     }
 
     private static String fmt(LocalDate d) {
-        return d == null ? "indisponível" : DATE.format(d);
+        return d == null ? "unavailable" : DATE.format(d);
     }
 }

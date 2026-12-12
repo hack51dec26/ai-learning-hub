@@ -554,7 +554,7 @@ class AssistantIT extends IsolatedDatabaseIT {
         List<Map<String, Object>> priced = JsonPath.read(paid, "$.facts.courses");
         assertThat(priced).isNotEmpty().allSatisfy(c -> {
             assertThat(c.get("free")).isEqualTo(false);
-            assertThat((String) c.get("costNote")).isEqualTo("Custo 49.50 EUR");
+            assertThat((String) c.get("costNote")).isEqualTo("Cost 49.50 EUR");
             assertThat((String) c.get("enrolment")).contains("approval request");
         });
         assertThat(JsonPath.<String>read(paid, "$.answer")).contains("cost 49.50 EUR");
@@ -695,10 +695,10 @@ class AssistantIT extends IsolatedDatabaseIT {
         // "quantos": só o número, sem lista; o total é o mesmo do painel
         assertThat((int) num(total, "$.facts.matchingCount")).isEqualTo(pending);
         assertThat(JsonPath.<Map<String, Object>>read(total, "$.facts")).doesNotContainKey("pending");
-        assertThat(JsonPath.<String>read(total, "$.answer")).contains("tem " + pending + " ").doesNotContain("prazo");
+        assertThat(JsonPath.<String>read(total, "$.answer")).contains("have " + pending + " ").doesNotContain("due ");
         // "liste 3": exatamente 3 itens, a resposta oficial diz quantos há no total
         assertThat(JsonPath.<List<Object>>read(three, "$.facts.pending")).hasSize(3);
-        assertThat(JsonPath.<String>read(three, "$.answer")).contains("tem " + pending + " ").contains("a mostrar 3");
+        assertThat(JsonPath.<String>read(three, "$.answer")).contains("have " + pending + " ").contains("showing 3");
         assertThat((int) num(three, "$.facts.pendingCount")).isEqualTo(pending);
     }
 
