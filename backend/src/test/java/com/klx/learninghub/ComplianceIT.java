@@ -231,7 +231,8 @@ class ComplianceIT extends IsolatedDatabaseIT {
                 + "where o.employee_id = ? and o.course_id = ?", String.class, EMP, COURSE)).isEqualTo("2026-12-11");
         // a recalculação não toca em auditoria (só cresce, com o evento de configuração), aprovações nem notificações
         assertThat(jdbc.queryForObject("select count(*) from audit_log", Long.class)).isGreaterThanOrEqualTo(audit);
-        assertThat(jdbc.queryForObject("select count(*) from notification", Long.class)).isZero();
+        // o agravamento gera notificação (AT06), uma por pessoa/gestor, e nada mais foi apagado
+        assertThat(jdbc.queryForObject("select count(*) from notification where type = 'NON_COMPLIANT' and entity_type = 'training_obligation'", Long.class)).isPositive();
 
         // janela de aviso maior: a mesma data passa a mostrar mais pessoas em risco
         mvc.perform(as(put("/api/config/warning_window_short_days"), TRAINING, "TRAINING").contentType("application/json").content("{\"value\":30}")).andExpect(status().isOk());

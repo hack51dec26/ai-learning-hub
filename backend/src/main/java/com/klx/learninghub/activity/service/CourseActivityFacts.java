@@ -49,4 +49,31 @@ public class CourseActivityFacts {
                 }, referenceDate.toString());
         return out;
     }
+
+    /** Uma linha de atividade que serve de evidência (para ligar uma conclusão à sua origem). */
+    public record Evidence(Long activityId, String source, String courseId, LocalDate completedOn, java.math.BigDecimal progressPercent) {
+    }
+
+    /** Evidência por pessoa e curso até à data de referência (conclusões depois dela ficam sem data de conclusão). */
+    @Transactional(readOnly = true)
+    public Map<Key, java.util.List<Evidence>> evidence(java.util.Collection<Long> employeeIds, java.util.Collection<String> courseIds, LocalDate referenceDate) {
+        Map<Key, java.util.List<Evidence>> out = new HashMap<>();
+        if (employeeIds.isEmpty() || courseIds.isEmpty()) {
+            return out;
+        }
+        String emp = employeeIds.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(","));
+        String crs = courseIds.stream().map(c -> "'" + c.replace("'", "''") + "'").collect(java.util.stream.Collectors.joining(","));
+        jdbc.query("select activity_id, source::text, employee_id, course_id, "
+                + "case when is_completed then coalesce((completed_at at time zone case when source = 'LINKEDIN' then 'America/Los_Angeles' else 'UTC' end)::date, activity_date) end, "
+                + "progress_percent from learning_activity where identity_status = 'RESOLVED' and employee_id in (" + emp + ") and course_id in (" + crs + ") "
+                + "order by activity_id", rs -> {
+            LocalDate done = rs.getObject(5, LocalDate.class);
+            if (done != null && done.isAfter(referenceDate)) {
+                done = null;
+            }
+            out.computeIfAbsent(new Key(rs.getLong(3), rs.getString(4)), k -> new java.util.ArrayList<>())
+                    .add(new Evidence(rs.getLong(1), rs.getString(2), rs.getString(4), done, rs.getBigDecimal(6)));
+        });
+        return out;
+    }
 }

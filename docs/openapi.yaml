@@ -97,6 +97,127 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/CourseResponse"
+  /api/approvers/{role}:
+    put:
+      tags:
+      - Pedidos e aprovações (AT09)
+      summary: Definir os aprovadores de uma etapa (só TRAINING; Manager é sempre
+        o gestor direto)
+      operationId: configure
+      parameters:
+      - name: role
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - MANAGER
+          - TRAINING
+          - FINANCE
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApproversRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Approver"
+  /api/requests:
+    get:
+      tags:
+      - Pedidos e aprovações (AT09)
+      summary: "Pedidos visíveis à sessão (próprios; MANAGER: da equipa; TRAINING:\
+        \ todos; FINANCE: os pagos)"
+      operationId: search
+      parameters:
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - APPROVED
+          - REJECTED
+      - name: employeeId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Page"
+    post:
+      tags:
+      - Pedidos e aprovações (AT09)
+      summary: Submeter um pedido de curso ou certificação (o custo de um curso vem
+        do catálogo)
+      operationId: submit
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RequestView"
+  /api/requests/{requestId}/decisions:
+    post:
+      tags:
+      - Pedidos e aprovações (AT09)
+      summary: Aprovar ou rejeitar na etapa atual (Manager → Training → Finance se
+        pago)
+      operationId: decide
+      parameters:
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecisionRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RequestView"
   /api/people/movements/{movementId}/apply:
     post:
       tags:
@@ -131,6 +252,74 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Result"
+  /api/notifications/{id}/read:
+    post:
+      tags:
+      - Notificações (AT06)
+      summary: Marcar como lida (só a própria)
+      operationId: read
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/View"
+  /api/learning-paths/{pathId}/assignments:
+    get:
+      tags:
+      - Learning paths (AT17)
+      summary: "Pessoas atribuídas a um percurso e o seu progresso (TRAINING: todas;\
+        \ MANAGER: a equipa)"
+      operationId: assignments
+      parameters:
+      - name: pathId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Progress"
+    post:
+      tags:
+      - Learning paths (AT17)
+      summary: Atribuir o percurso a colaboradores ativos (TRAINING)
+      operationId: assign
+      parameters:
+      - name: pathId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Progress"
   /api/imports/{provider}:
     post:
       tags:
@@ -195,13 +384,90 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/Report"
+  /api/certifications:
+    get:
+      tags:
+      - Certificações (AT08)
+      summary: "Pesquisa por estado de validação (TRAINING): fila de validação"
+      operationId: search_1
+      parameters:
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - VALIDATED
+          - REJECTED
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 100
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/View"
+    post:
+      tags:
+      - Certificações (AT08)
+      summary: Registar uma certificação (evidência obrigatória; renovação via replacesCertificationId;
+        paga gera pedido de aprovação)
+      operationId: register
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/View"
+  /api/certifications/{certificationId}/validation:
+    post:
+      tags:
+      - Certificações (AT08)
+      summary: Validar ou rejeitar (só TRAINING). Só as validadas e relevantes criam
+        obrigação; uma renovação validada substitui a anterior
+      operationId: validate
+      parameters:
+      - name: certificationId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ValidationRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/View"
   /api/catalog/courses:
     get:
       tags:
       - Catálogo (AT10)
       summary: Pesquisa e filtra o catálogo. Só TRAINING vê cursos desativados (os
         restantes veem apenas os ativos)
-      operationId: search
+      operationId: search_2
       parameters:
       - name: q
         in: query
@@ -305,6 +571,144 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/CourseResponse"
+  /api/assignments:
+    get:
+      tags:
+      - Atribuições (AT01)
+      summary: Pesquisa de atribuições (TRAINING)
+      operationId: search_3
+      parameters:
+      - name: employeeId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: courseId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - MANDATORY
+          - RECOMMENDATION
+          - VOLUNTARY
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Page"
+    post:
+      tags:
+      - Atribuições (AT01)
+      summary: "Atribuir (obrigatória com data-alvo, ou recomendação) a pessoas/BU/cargo\
+        \ (TRAINING) ou a subordinados diretos (MANAGER)"
+      operationId: assign_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AssignResult"
+  /api/assignments/{assignmentId}/accept:
+    post:
+      tags:
+      - Atribuições (AT01)
+      summary: Aceitar uma recomendação minha
+      operationId: accept
+      parameters:
+      - name: assignmentId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Line"
+  /api/assignments/voluntary:
+    post:
+      tags:
+      - Atribuições (AT01)
+      summary: Inscrição voluntária num curso ativo e gratuito (sem aprovação)
+      operationId: voluntary
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VoluntaryRequest"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Line"
+  /api/assignments/reminders:
+    post:
+      tags:
+      - Atribuições (AT01)
+      summary: Lembrete do manager a um subordinado direto (visível ao destinatário
+        e auditado)
+      operationId: remind
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Request"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Result"
+  /api/assignments/accept-all:
+    post:
+      tags:
+      - Atribuições (AT01)
+      summary: Aceitar todas as minhas recomendações pendentes
+      operationId: acceptAll
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AcceptResult"
   /api/session/demo-users:
     get:
       tags:
@@ -321,6 +725,40 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/DemoSessionResponse"
+  /api/requests/{requestId}:
+    get:
+      tags:
+      - Pedidos e aprovações (AT09)
+      summary: "Um pedido, com etapas, decisões e estado derivado"
+      operationId: get_2
+      parameters:
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/RequestView"
+  /api/requests/pending-for-me:
+    get:
+      tags:
+      - Pedidos e aprovações (AT09)
+      summary: "Fila de aprovação: pedidos em que é a minha vez de decidir"
+      operationId: pending
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RequestView"
   /api/platform-access:
     get:
       tags:
@@ -489,6 +927,70 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/HierarchyIssuesResponse"
+  /api/notifications:
+    get:
+      tags:
+      - Notificações (AT06)
+      summary: As minhas notificações (só as do meu utilizador e do role da sessão)
+      operationId: mine_1
+      parameters:
+      - name: unreadOnly
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - MANDATORY_ASSIGNMENT
+          - RECOMMENDATION
+          - AT_RISK
+          - NON_COMPLIANT
+          - APPROVAL_PENDING
+          - APPROVAL_APPROVED
+          - APPROVAL_REJECTED
+          - MANAGER_REMINDER
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Page"
+  /api/notifications/unread-count:
+    get:
+      tags:
+      - Notificações (AT06)
+      summary: Quantas notificações por ler
+      operationId: unread
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties:
+                  type: integer
+                  format: int64
   /api/me:
     get:
       tags:
@@ -502,12 +1004,85 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/MeResponse"
+  /api/learning-paths:
+    get:
+      tags:
+      - Learning paths (AT17)
+      summary: "Definições dos percursos (com erros de validação, p. ex. sem módulos\
+        \ obrigatórios)"
+      operationId: list_1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PathDefinition"
+  /api/learning-paths/{pathId}:
+    get:
+      tags:
+      - Learning paths (AT17)
+      summary: Definição de um percurso
+      operationId: get_3
+      parameters:
+      - name: pathId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PathDefinition"
+  /api/learning-paths/me:
+    get:
+      tags:
+      - Learning paths (AT17)
+      summary: "Os meus percursos e o progresso, com a evidência de cada módulo"
+      operationId: mine_2
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Progress"
+  /api/learning-paths/employees/{employeeId}:
+    get:
+      tags:
+      - Learning paths (AT17)
+      summary: "Percursos de um colaborador (TRAINING: qualquer; MANAGER: subordinados\
+        \ diretos)"
+      operationId: forEmployee_1
+      parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Progress"
   /api/imports:
     get:
       tags:
       - Importações e diagnósticos (AT02)
       summary: Lotes de importação (mais recentes primeiro)
-      operationId: list_1
+      operationId: list_2
       parameters:
       - name: page
         in: query
@@ -535,7 +1110,7 @@ paths:
       tags:
       - Importações e diagnósticos (AT02)
       summary: "Detalhe de um lote, com a contagem de diagnósticos por código"
-      operationId: get_2
+      operationId: get_4
       parameters:
       - name: batchId
         in: path
@@ -608,7 +1183,7 @@ paths:
       tags:
       - Parâmetros (AT05)
       summary: Lista todos os parâmetros com valor atual e por defeito
-      operationId: list_2
+      operationId: list_3
       responses:
         "200":
           description: OK
@@ -765,6 +1340,64 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/EmployeeDetail"
+  /api/certifications/{certificationId}:
+    get:
+      tags:
+      - Certificações (AT08)
+      summary: Uma certificação
+      operationId: get_5
+      parameters:
+      - name: certificationId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/View"
+  /api/certifications/me:
+    get:
+      tags:
+      - Certificações (AT08)
+      summary: "As minhas certificações, com o estado de conformidade das que estã\
+        o em vigor"
+      operationId: mine_3
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/View"
+  /api/certifications/employees/{employeeId}:
+    get:
+      tags:
+      - Certificações (AT08)
+      summary: "Certificações de um colaborador (TRAINING: qualquer; MANAGER: subordinados\
+        \ diretos)"
+      operationId: forEmployee_2
+      parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/View"
   /api/catalog/categories:
     get:
       tags:
@@ -785,7 +1418,7 @@ paths:
       tags:
       - Auditoria (AT14)
       summary: Consulta o trilho de auditoria (mais recentes primeiro)
-      operationId: search_1
+      operationId: search_4
       parameters:
       - name: entityType
         in: query
@@ -823,13 +1456,104 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/PageResponseAuditEntryResponse"
+  /api/assignments/{assignmentId}:
+    get:
+      tags:
+      - Atribuições (AT01)
+      summary: "Uma atribuição (a própria, ou de um subordinado direto / TRAINING)"
+      operationId: get_6
+      parameters:
+      - name: assignmentId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Line"
+  /api/assignments/me:
+    get:
+      tags:
+      - Atribuições (AT01)
+      summary: "As minhas atribuições, recomendações e inscrições (histórico completo)"
+      operationId: mine_4
+      parameters:
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - MANDATORY
+          - RECOMMENDATION
+          - VOLUNTARY
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Line"
+  /api/assignments/employees/{employeeId}:
+    get:
+      tags:
+      - Atribuições (AT01)
+      summary: "Atribuições de um colaborador (TRAINING: qualquer; MANAGER: subordinados\
+        \ diretos)"
+      operationId: forEmployee_3
+      parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - MANDATORY
+          - RECOMMENDATION
+          - VOLUNTARY
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Line"
+  /api/approvers:
+    get:
+      tags:
+      - Pedidos e aprovações (AT09)
+      summary: Aprovadores configurados de Training e Finance
+      operationId: approvers
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Approver"
   /api/activity:
     get:
       tags:
       - "Atividade de aprendizagem e plataformas (AT02, AT11)"
       summary: "Registos de atividade normalizados. TRAINING: qualquer filtro (incl.\
         \ por resolver); MANAGER: subordinados; EMPLOYEE: os próprios"
-      operationId: list_3
+      operationId: list_4
       parameters:
       - name: employeeId
         in: query
@@ -968,6 +1692,136 @@ components:
         deactivatedAt:
           type: string
           format: date-time
+    ApproversRequest:
+      type: object
+      properties:
+        employeeIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+    Approver:
+      type: object
+      properties:
+        role:
+          type: string
+          enum:
+          - MANAGER
+          - TRAINING
+          - FINANCE
+        employeeId:
+          type: integer
+          format: int64
+        fullName:
+          type: string
+        configuredAt:
+          type: string
+          format: date-time
+    SubmitRequest:
+      type: object
+      properties:
+        courseId:
+          type: string
+        certificationId:
+          type: string
+        costEur:
+          type: number
+        durationHours:
+          type: number
+        justification:
+          type: string
+        costCentre:
+          type: string
+    ApprovalLine:
+      type: object
+      properties:
+        approvalId:
+          type: string
+        sequence:
+          type: integer
+          format: int32
+        role:
+          type: string
+          enum:
+          - MANAGER
+          - TRAINING
+          - FINANCE
+        decision:
+          type: string
+          enum:
+          - APPROVED
+          - REJECTED
+        decisionDate:
+          type: string
+          format: date
+        approverEmployeeId:
+          type: integer
+          format: int64
+        comment:
+          type: string
+    RequestView:
+      type: object
+      properties:
+        requestId:
+          type: string
+        employeeId:
+          type: integer
+          format: int64
+        courseId:
+          type: string
+        certificationId:
+          type: string
+        title:
+          type: string
+        requestDate:
+          type: string
+          format: date
+        costEur:
+          type: number
+        durationHours:
+          type: number
+        justification:
+          type: string
+        costCentre:
+          type: string
+        state:
+          type: string
+          enum:
+          - PENDING
+          - APPROVED
+          - REJECTED
+        stages:
+          type: array
+          items:
+            type: string
+            enum:
+            - MANAGER
+            - TRAINING
+            - FINANCE
+        currentStage:
+          type: string
+          enum:
+          - MANAGER
+          - TRAINING
+          - FINANCE
+        approvals:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApprovalLine"
+        resultingAssignmentId:
+          type: string
+        implemented:
+          type: boolean
+    DecisionRequest:
+      type: object
+      properties:
+        decision:
+          type: string
+          enum:
+          - APPROVED
+          - REJECTED
+        comment:
+          type: string
     Result:
       type: object
       properties:
@@ -987,6 +1841,139 @@ components:
         employeeId:
           type: integer
           format: int64
+    View:
+      type: object
+      properties:
+        notificationId:
+          type: integer
+          format: int64
+        recipientEmployeeId:
+          type: integer
+          format: int64
+        recipientRole:
+          type: string
+          enum:
+          - EMPLOYEE
+          - MANAGER
+          - TRAINING
+          - FINANCE
+        type:
+          type: string
+          enum:
+          - MANDATORY_ASSIGNMENT
+          - RECOMMENDATION
+          - AT_RISK
+          - NON_COMPLIANT
+          - APPROVAL_PENDING
+          - APPROVAL_APPROVED
+          - APPROVAL_REJECTED
+          - MANAGER_REMINDER
+        entityType:
+          type: string
+        entityId:
+          type: string
+        message:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        readAt:
+          type: string
+          format: date-time
+    AssignRequest:
+      type: object
+      properties:
+        employeeIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+        targetDate:
+          type: string
+          format: date
+    EvidenceLine:
+      type: object
+      properties:
+        activityId:
+          type: integer
+          format: int64
+        source:
+          type: string
+        completedOn:
+          type: string
+          format: date
+        progressPercent:
+          type: number
+    ModuleView:
+      type: object
+      properties:
+        moduleId:
+          type: string
+        sequence:
+          type: integer
+          format: int32
+        courseId:
+          type: string
+        courseTitle:
+          type: string
+        mandatory:
+          type: boolean
+        status:
+          type: string
+          enum:
+          - COMPLETED
+          - IN_PROGRESS
+          - NOT_STARTED
+        evidence:
+          type: array
+          items:
+            $ref: "#/components/schemas/EvidenceLine"
+    Progress:
+      type: object
+      properties:
+        pathAssignmentId:
+          type: string
+        employeeId:
+          type: integer
+          format: int64
+        employeeName:
+          type: string
+        pathId:
+          type: string
+        pathName:
+          type: string
+        assignedDate:
+          type: string
+          format: date
+        targetDate:
+          type: string
+          format: date
+        mandatoryTotal:
+          type: integer
+          format: int32
+        mandatoryCompleted:
+          type: integer
+          format: int32
+        percent:
+          type: number
+          format: double
+        display:
+          type: string
+        status:
+          type: string
+          enum:
+          - NOT_STARTED
+          - IN_PROGRESS
+          - COMPLETED
+          - INVALID
+        validationErrors:
+          type: array
+          items:
+            type: string
+        modules:
+          type: array
+          items:
+            $ref: "#/components/schemas/ModuleView"
     Report:
       type: object
       properties:
@@ -1031,6 +2018,125 @@ components:
           additionalProperties:
             type: integer
             format: int64
+    RegisterRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        issuer:
+          type: string
+        obtainedDate:
+          type: string
+          format: date
+        expirationDate:
+          type: string
+          format: date
+        roleRelevant:
+          type: boolean
+        evidenceReference:
+          type: string
+        costEur:
+          type: number
+        replacesCertificationId:
+          type: string
+    ValidationRequest:
+      type: object
+      properties:
+        decision:
+          type: string
+          enum:
+          - PENDING
+          - VALIDATED
+          - REJECTED
+        roleRelevant:
+          type: boolean
+        comment:
+          type: string
+    AssignResult:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        requested:
+          type: integer
+          format: int32
+        created:
+          type: array
+          items:
+            $ref: "#/components/schemas/Line"
+        skipped:
+          type: array
+          items:
+            $ref: "#/components/schemas/Skipped"
+    Line:
+      type: object
+      properties:
+        assignmentId:
+          type: string
+        employeeId:
+          type: integer
+          format: int64
+        courseId:
+          type: string
+        courseTitle:
+          type: string
+        type:
+          type: string
+          enum:
+          - MANDATORY
+          - RECOMMENDATION
+          - VOLUNTARY
+        assignedDate:
+          type: string
+          format: date
+        targetDate:
+          type: string
+          format: date
+        assignedBy:
+          type: integer
+          format: int64
+        acceptedAt:
+          type: string
+          format: date-time
+        bulkBatchId:
+          type: string
+          format: uuid
+        provenance:
+          type: string
+    Skipped:
+      type: object
+      properties:
+        employeeId:
+          type: integer
+          format: int64
+        reason:
+          type: string
+    VoluntaryRequest:
+      type: object
+      properties:
+        courseId:
+          type: string
+    Request:
+      type: object
+      properties:
+        employeeId:
+          type: integer
+          format: int64
+        courseId:
+          type: string
+        message:
+          type: string
+    AcceptResult:
+      type: object
+      properties:
+        accepted:
+          type: integer
+          format: int32
+        assignments:
+          type: array
+          items:
+            $ref: "#/components/schemas/Line"
     DemoSessionResponse:
       type: object
       properties:
@@ -1045,6 +2151,22 @@ components:
           - MANAGER
           - TRAINING
           - FINANCE
+    Page:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequestView"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
     ProviderTotals:
       type: object
       properties:
@@ -1294,6 +2416,23 @@ components:
           type: string
         managerEmail:
           type: string
+    PathDefinition:
+      type: object
+      properties:
+        pathId:
+          type: string
+        pathName:
+          type: string
+        mandatoryModules:
+          type: integer
+          format: int32
+        optionalModules:
+          type: integer
+          format: int32
+        validationErrors:
+          type: array
+          items:
+            type: string
     BatchResponse:
       type: object
       properties:

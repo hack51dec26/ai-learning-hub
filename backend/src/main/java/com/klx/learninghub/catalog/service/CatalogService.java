@@ -99,7 +99,7 @@ public class CatalogService {
     public record PiforMapping(String piforCode, String courseId, int initialDeadlineDays) {
     }
 
-    public record CourseFact(String courseId, String title, java.math.BigDecimal durationHours, boolean active) {
+    public record CourseFact(String courseId, String title, java.math.BigDecimal durationHours, java.math.BigDecimal costEur, boolean active) {
     }
 
     /** Mapeamento código PIFOR → curso e prazo inicial (sintético, FD 3.9). */
@@ -113,7 +113,7 @@ public class CatalogService {
     @Transactional(readOnly = true)
     public Map<String, CourseFact> courseFacts() {
         Map<String, CourseFact> map = new HashMap<>();
-        courses.findAll().forEach(c -> map.put(c.getCourseId(), new CourseFact(c.getCourseId(), c.getTitle(), c.getDurationHours(), c.isActive())));
+        courses.findAll().forEach(c -> map.put(c.getCourseId(), new CourseFact(c.getCourseId(), c.getTitle(), c.getDurationHours(), c.getCostEur(), c.isActive())));
         return map;
     }
 
@@ -126,6 +126,13 @@ public class CatalogService {
                     "O curso '" + c.getTitle() + "' está desativado: não aceita novas inscrições nem atribuições.");
         }
         return c;
+    }
+
+    /** Como {@link #requireActive} mas devolve um facto simples, para os outros módulos. */
+    @Transactional(readOnly = true)
+    public CourseFact requireActiveFact(String courseId) {
+        Course c = requireActive(courseId);
+        return new CourseFact(c.getCourseId(), c.getTitle(), c.getDurationHours(), c.getCostEur(), c.isActive());
     }
 
     @Transactional

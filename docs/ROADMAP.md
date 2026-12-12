@@ -151,14 +151,23 @@ conclusão sem qualquer data não conta; só entram certificações validadas e 
 **Resultados reais (referência 2026-12-10):** 1246 ativos = 14 Compliant, 19 At Risk, 1211 Non-Compliant, 2 Unresolved sobre a baseline (sem atividade importada); com os 3 extratos importados: 30/20/1194/2 e taxas de obrigação 9,58%, formação 9,34%, pessoa 4,02%.
 Os valores baixos vêm dos dados sintéticos (mapeamento PIFOR→curso inventado e prazos de 2024), não do motor.
 
-### Fase 5 — Fluxos de negócio (AT01, AT08, AT09, AT17, AT06)
+### Fase 5 — Fluxos de negócio (AT01, AT08, AT09, AT17, AT06) ✅ concluída
 - **Atribuições (AT01):** em lote por pessoa/BU/cargo, manager para subordinados diretos, recomendação (aceitar uma ou todas), inscrição voluntária em cursos gratuitos ativos; obrigatória exige `target_date`; nada de recomendação/voluntário no denominador.
 - **Certificações (AT08):** registo com evidência obrigatória, validação pela Training, janela de 60 dias, renovação com `replaces_certification_id` (a anterior continua a contar até a renovação ser validada).
 - **Aprovações (AT09):** Manager → Training → Finance só se pago; qualquer rejeição termina; Finance não age antes; `approver_config` só pela Training; estado do pedido **derivado** das decisões; implementação exige atividade ligada por `request_id`.
 - **Learning paths (AT17):** progresso = módulos obrigatórios concluídos ÷ obrigatórios; cada módulo conta uma vez; 0 módulos → `N/A` + erro de validação.
 - **Notificações (AT06):** consumir eventos (atribuição, recomendação, transição de risco, aprovação, lembrete); `dedup_key` único; **nenhuma notificação na carga inicial**.
 
-**Testes:** um teste por critério Given/When/Then do FD; reprocessar o mesmo evento não duplica.
+**Testes:** um teste por critério Given/When/Then do FD; reprocessar o mesmo evento não duplica. ✅
+
+**Entregue:** `AssignmentService` (atribuição em lote por pessoas/BU/cargo, manager à equipa, aceitar uma ou todas as recomendações, inscrição voluntária gratuita, lembrete do manager);
+`RequestService` (sequência Manager → Training → Finance se pago, estado derivado das decisões, fila do aprovador, `approver_config` só pela Training, atribuição ligada ao pedido aprovado, `implemented` só com atividade ligada por `request_id`);
+`CertificationService` (registo com evidência, validação, renovação ligada, certificação paga gera pedido); `LearningPathService` (progresso por módulos obrigatórios com evidência, `N/A` + erro de validação sem obrigatórios);
+`NotificationService` (`dedup_key` único, cada utilizador só vê as suas) e notificações de transição At Risk / Non-Compliant em `ObligationSyncService`. 141 testes no total (30 novos); coleção Postman da Fase 5 (65 asserções).
+**Decisões:** a data de atribuição/validação/decisão é a data de referência configurada (nunca `now()`); a primeira carga (`recalculate`) é silenciosa e depois só se notifica a entrada em At Risk/Non-Compliant (a pessoa e o gestor);
+uma atribuição ou validação posterior ressincroniza o estado se já houve primeira carga; o custo de um pedido de curso vem do catálogo (não de quem pede); ninguém aprova o próprio pedido nem valida a própria certificação;
+a validação de uma certificação paga espera pela aprovação completa do pedido; um lembrete repetido no mesmo dia não duplica.
+**Limites conhecidos:** o catálogo semeado não tem cursos pagos (os testes põem custo num curso); a Training só cria percursos por SQL/seed (a API atribui e consulta); o Manager sem gestor direto deixa o pedido sem aprovador da 1.ª etapa (visível, não bloqueia ninguém).
 
 ### Fase 6 — Diretório IFCAM (AT03)
 **Objetivo:** gerar o CSV de 28 colunas e o Change Report. Pode correr **em paralelo** à Fase 4/5 por outra pessoa.
@@ -228,7 +237,7 @@ Com 1–2 pessoas, cortar pela ordem: IA avançada e exportações > dashboards 
 
 ## 8. Próximo passo imediato
 
-**Fase 5** (fluxos de negócio: atribuições AT01, certificações AT08, aprovações AT09, trilhas AT17, notificações AT06).
+**Fase 6** (diretório IFCAM: AT03).
 
 ## 9. Ideias para o futuro (se houver tempo)
 

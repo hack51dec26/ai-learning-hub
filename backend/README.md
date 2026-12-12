@@ -120,6 +120,22 @@ Fase 4:
 | `GET /api/compliance/summary?businessUnit&internal`, `GET /api/compliance/trainings` | TRAINING | empresa, por BU (com `Unknown`) e por curso |
 | `POST /api/compliance/recalculate` | TRAINING | materializa obrigações e estados e deteta transições (idempotente) |
 
+Fase 5:
+
+| Endpoint | Role | Função |
+|---|---|---|
+| `POST /api/assignments` | TRAINING, MANAGER | atribuir obrigatória (com prazo) ou recomendação a pessoas/BU/cargo; manager só à equipa |
+| `POST /api/assignments/{id}/accept`, `/accept-all`, `/voluntary` | qualquer sessão (a própria) | aceitar recomendações; inscrição voluntária em curso gratuito ativo |
+| `GET /api/assignments/me`, `/employees/{id}`, `/{id}`, `GET /api/assignments` | escopo / TRAINING | histórico de atribuições |
+| `POST /api/assignments/reminders` | MANAGER | lembrete a um subordinado direto (visível e auditado) |
+| `GET /api/notifications`, `/unread-count`, `POST /{id}/read` | a própria sessão | notificações na aplicação |
+| `POST /api/requests`, `GET /api/requests[/{id}]`, `GET /api/requests/pending-for-me` | escopo por role | pedidos de curso/certificação |
+| `POST /api/requests/{id}/decisions` | MANAGER, TRAINING, FINANCE | aprovar/rejeitar na etapa atual |
+| `GET/PUT /api/approvers[/{role}]` | TRAINING | aprovadores de Training e Finance |
+| `POST /api/certifications`, `GET .../me`, `/employees/{id}`, `/{id}`, `GET /api/certifications` | escopo / TRAINING | registo e consulta |
+| `POST /api/certifications/{id}/validation` | TRAINING | validar ou rejeitar (renovação substitui a anterior ao validar) |
+| `GET /api/learning-paths[/{id}]`, `/me`, `/employees/{id}`, `/{id}/assignments`; `POST /{id}/assignments` | escopo / TRAINING | percursos e progresso |
+
 Exemplo (IFCAM): `curl -H 'X-Session-Email: pedro.almeida.luar.00030@example.invalid' -H 'X-Session-Role: TRAINING' -F 'file=@data/20261118_Extract_IFCAM - Copia.csv' localhost:8080/api/imports/ifcam`.
 Depois de importar, `scripts/baseline.sh restore` repõe o estado inicial.
 

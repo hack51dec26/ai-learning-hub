@@ -6,6 +6,10 @@ import com.klx.learninghub.training.domain.ComplianceStatus;
 import com.klx.learninghub.training.service.compliance.ComplianceModel.EmployeeResult;
 import com.klx.learninghub.training.service.compliance.ComplianceModel.Evaluation;
 import com.klx.learninghub.training.service.compliance.ComplianceModel.Obligation;
+import com.klx.learninghub.core.domain.NotificationType;
+import com.klx.learninghub.core.service.NotificationService;
+import com.klx.learninghub.people.service.HierarchyService;
+import com.klx.learninghub.shared.domain.AppRole;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -43,8 +47,10 @@ public class ObligationSyncService {
 
     private final ComplianceEngine engine;
     private final JdbcTemplate jdbc;
+    private final NotificationService notifications;
+    private final HierarchyService hierarchy;
 
-    private record Existing(long id, ComplianceStatus status, LocalDate statusSince) {
+    private record Existing(long id, ComplianceStatus status, LocalDate statusSince, ComplianceStatus lastNotified) {
     }
 
     @Transactional
@@ -53,11 +59,12 @@ public class ObligationSyncService {
         LocalDate ref = ev.referenceDate();
         Map<String, Existing> existing = new HashMap<>();
         jdbc.query("""
-                select o.obligation_id, o.employee_id, o.course_id, o.certification_id, s.compliance_status::text, s.status_since
+                select o.obligation_id, o.employee_id, o.course_id, o.certification_id, s.compliance_status::text, s.status_since, s.last_notified_status::text
                 from training_obligation o left join obligation_status_state s using (obligation_id)""", rs -> {
             String st = rs.getString(5);
             existing.put(key(rs.getLong(2), rs.getString(3), rs.getString(4)),
-                    new Existing(rs.getLong(1), st == null ? null : ComplianceStatus.valueOf(st), rs.getObject(6, LocalDate.class)));
+                    new Existing(rs.getLong(1), st == null ? null : ComplianceStatus.valueOf(st), rs.getObject(6, LocalDate.class),
+                            rs.getString(7) == null ? null : ComplianceStatus.valueOf(rs.getString(7))));
         });
 
         Set<String> seen = new HashSet<>();
@@ -99,6 +106,7 @@ public class ObligationSyncService {
                             update obligation_status_state set compliance_status = ?::compliance_status, evaluated_on = ?,
                                    status_since = ?, updated_at = now() where obligation_id = ?""",
                             o.compliance().name(), ref, changed ? ref : old.statusSince(), old.id());
+                    notifyTransition(old, o);
                 }
                 updated++;
             }
@@ -114,6 +122,40 @@ public class ObligationSyncService {
         Report r = new Report(trigger, ref, total, created, updated, stale.size(), transitions, worsened.size(), worsened.stream().limit(20).toList());
         log.info("Conformidade recalculada ({}): {} obrigações, {} novas, {} removidas, {} transições ({} agravamentos)", trigger, total, created, stale.size(), transitions, worsened.size());
         return r;
+    }
+
+    /**
+     * Notifica a pessoa e o gestor quando uma obrigação ENTRA em At Risk ou Non-Compliant. O que impede repetições é o
+     * {@code last_notified_status} (só avisa se difere do estado atual) e a chave única da notificação. Voltar a Compliant
+     * rearma o aviso. Nunca corre na primeira carga: aí o último estado notificado nasce igual ao atual.
+     */
+    private void notifyTransition(Existing old, Obligation o) {
+        ComplianceStatus now = o.compliance();
+        if (now == old.lastNotified()) {
+            return;
+        }
+        if (now != ComplianceStatus.COMPLIANT) {
+            NotificationType type = now == ComplianceStatus.AT_RISK ? NotificationType.AT_RISK : NotificationType.NON_COMPLIANT;
+            String what = o.isCertification() ? "certificação" : "formação";
+            String msg = (now == ComplianceStatus.AT_RISK ? "Em risco: " : "Em incumprimento: ") + what + " '" + o.title() + "', prazo " + o.targetDate() + ".";
+            String key = "transition:" + old.id() + ":" + now.name() + ":" + o.targetDate();
+            notifications.send(o.employeeId(), AppRole.EMPLOYEE, type, "training_obligation", String.valueOf(old.id()), key + ":employee", msg, null);
+            Long manager = hierarchy.managerIdOf(o.employeeId());
+            if (manager != null) {
+                notifications.send(manager, AppRole.MANAGER, type, "training_obligation", String.valueOf(old.id()), key + ":manager",
+                        "Equipa (colaborador " + o.employeeId() + "): " + msg, null);
+            }
+        }
+        jdbc.update("update obligation_status_state set last_notified_status = ?::compliance_status where obligation_id = ?", now.name(), old.id());
+    }
+
+    /** Ressincroniza só se já houve primeira carga (a primeira é sempre explícita e silenciosa). */
+    @Transactional
+    public void syncIfInitialized(String trigger) {
+        Long rows = jdbc.queryForObject("select count(*) from obligation_status_state", Long.class);
+        if (rows != null && rows > 0) {
+            recalculate(trigger);
+        }
     }
 
     /** Parâmetros que alteram a conformidade (AT05): se já há estado materializado, ressincroniza-o na mesma transação. */

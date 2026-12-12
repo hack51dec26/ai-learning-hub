@@ -108,6 +108,12 @@ public class HierarchyService {
                 .toList();
     }
 
+    /** Gestor direto válido da pessoa, ou nulo (sem gestor, externo, ciclo ou auto-ligação). */
+    @Transactional(readOnly = true)
+    public Long managerIdOf(Long employeeId) {
+        return graph().managerOf().get(employeeId);
+    }
+
     /** Ids dos subordinados diretos válidos (todos, ativos ou não). */
     @Transactional(readOnly = true)
     public Set<Long> directReportIds(Long managerId) {
