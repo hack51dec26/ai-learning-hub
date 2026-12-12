@@ -34,15 +34,15 @@ public class SessionInterceptor implements HandlerInterceptor {
         }
         String email = request.getHeader(EMAIL_HEADER);
         if (email == null || email.isBlank()) {
-            throw new ApiException.Unauthorized("Falta o cabeçalho " + EMAIL_HEADER + ".");
+            throw new ApiException.Unauthorized("Missing header " + EMAIL_HEADER + ".");
         }
         List<String> roles = Collections.list(request.getHeaders(ROLE_HEADER));
         if (roles.isEmpty() || roles.get(0).isBlank()) {
-            throw new ApiException.Unauthorized("Falta o cabeçalho " + ROLE_HEADER + ".");
+            throw new ApiException.Unauthorized("Missing header " + ROLE_HEADER + ".");
         }
         if (roles.size() > 1 || roles.get(0).contains(",") || roles.get(0).trim().contains(" ")) {
             throw new ApiException.BadRequest("ROLE_COMBINATION",
-                    "Cada sessão usa exatamente um role; combinar roles não é permitido.");
+                    "Select exactly one role per session.");
         }
         AppRole role = parse(roles.get(0).trim());
 
@@ -54,7 +54,7 @@ public class SessionInterceptor implements HandlerInterceptor {
             required = AnnotatedElementUtils.findMergedAnnotation(method.getBeanType(), RequireRole.class);
         }
         if (required != null && Arrays.stream(required.value()).noneMatch(r -> r == session.role())) {
-            throw new ApiException.Forbidden("O role " + session.role() + " não pode aceder a este recurso.");
+            throw new ApiException.Forbidden("The role " + session.role() + " cannot access this resource.");
         }
         return true;
     }
@@ -68,7 +68,7 @@ public class SessionInterceptor implements HandlerInterceptor {
         try {
             return AppRole.valueOf(value.toUpperCase());
         } catch (IllegalArgumentException e) {
-            throw new ApiException.BadRequest("Role inválido: " + value + ". Valores: " + Arrays.toString(AppRole.values()));
+            throw new ApiException.BadRequest("Invalid role: " + value + ". Valid values: " + Arrays.toString(AppRole.values()));
         }
     }
 }

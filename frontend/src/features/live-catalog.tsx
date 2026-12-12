@@ -9,7 +9,7 @@ import { Feedback, Loading, Pagination, type SessionProps, useAction, useLoad } 
 
 export const providerNames = { IFCAM: 'IFCAM', LINKEDIN: 'LinkedIn', PLURALSIGHT: 'Pluralsight' } as const
 const providers = Object.keys(providerNames) as ProviderCode[]
-const categoryName = (value: string) => value === 'Strategic' ? 'Estratégica' : value === 'Compliance' ? 'Conformidade' : value
+const categoryName = (value: string) => value === 'Strategic' ? 'Strategic' : value === 'Compliance' ? 'Compliance' : value
 
 export function ProviderOptions() {
   return <>{providers.map(provider => <option key={provider} value={provider}>{providerNames[provider]}</option>)}</>
@@ -17,7 +17,7 @@ export function ProviderOptions() {
 
 function EditCourse({ session, course, done, close }: SessionProps & { course: ApiCourse | null; done: () => void; close: () => void }) {
   const action = useAction()
-  return <Overlay title={course ? 'Editar formação' : 'Nova formação'} onClose={close}>
+  return <Overlay title={course ? 'Edit course' : 'New course'} onClose={close}>
     <form className="form" onSubmit={async event => {
       const field = formData(event)
       const saved = await action.run(async () => {
@@ -31,20 +31,20 @@ function EditCourse({ session, course, done, close }: SessionProps & { course: A
       })
       if (saved) done()
     }}>
-      <Field label="Título"><input required name="title" defaultValue={course?.title} /></Field>
+      <Field label="Title"><input required name="title" defaultValue={course?.title} /></Field>
       {!course && <div className="fields two">
-        <Field label="Fornecedor"><select name="provider"><ProviderOptions /></select></Field>
-        <Field label="Identificador no fornecedor"><input name="providerContentId" /></Field>
+        <Field label="Provider"><select name="provider"><ProviderOptions /></select></Field>
+        <Field label="Provider course ID"><input name="providerContentId" /></Field>
       </div>}
-      <Field label="Descrição"><textarea name="description" rows={3} defaultValue={course?.description} /></Field>
+      <Field label="Description"><textarea name="description" rows={3} defaultValue={course?.description} /></Field>
       <div className="fields two">
-        <Field label="Categoria"><input required name="category" defaultValue={course?.category} /></Field>
-        <Field label="Duração (horas)"><input name="durationHours" type="number" step="any" min="0" defaultValue={course?.durationHours ?? undefined} /></Field>
-        <Field label="Custo (EUR)"><input required name="costEur" type="number" step="0.01" min="0" defaultValue={course?.costEur ?? 0} /></Field>
+        <Field label="Category"><input required name="category" defaultValue={course?.category} /></Field>
+        <Field label="Duration (hours)"><input name="durationHours" type="number" step="any" min="0" defaultValue={course?.durationHours ?? undefined} /></Field>
+        <Field label="Cost (EUR)"><input required name="costEur" type="number" step="0.01" min="0" defaultValue={course?.costEur ?? 0} /></Field>
         <Field label="URL externa"><input required name="externalUrl" type="url" pattern="https?://.+" defaultValue={course?.externalUrl} /></Field>
       </div>
       <Feedback value={action.feedback} />
-      <div className="form-actions"><button className="btn primary" disabled={action.busy}>Guardar formação</button></div>
+      <div className="form-actions"><button className="btn primary" disabled={action.busy}>Save course</button></div>
     </form>
   </Overlay>
 }
@@ -52,22 +52,22 @@ function EditCourse({ session, course, done, close }: SessionProps & { course: A
 function CourseRequest({ course, session, close }: SessionProps & { course: ApiCourse; close: () => void }) {
   const action = useAction()
   const [submitted, setSubmitted] = useState(false)
-  return <Overlay title="Pedir aprovação" onClose={close}>
+  return <Overlay title="Request approval" onClose={close}>
     <form className="form" onSubmit={async event => {
       const field = formData(event)
       const saved = await action.run(async () => {
         await learningHubApi.submitRequest(session, course.courseId, field('justification'), field('costCentre'),
           field('duration') ? Number(field('duration')) : null)
-        return 'Pedido enviado para aprovação.'
+        return 'Request submitted for approval.'
       })
       if (saved) setSubmitted(true)
     }}>
       <p>{course.title} · {money(course.costEur)}</p>
-      <Field label="Duração (horas)"><input type="number" name="duration" min="0" step="any" defaultValue={course.durationHours ?? undefined} /></Field>
-      <Field label="Justificação"><textarea required name="justification" rows={3} /></Field>
-      <Field label="Centro de custo"><input name="costCentre" /></Field>
+      <Field label="Duration (hours)"><input type="number" name="duration" min="0" step="any" defaultValue={course.durationHours ?? undefined} /></Field>
+      <Field label="Justification"><textarea required name="justification" rows={3} /></Field>
+      <Field label="Cost centre"><input name="costCentre" /></Field>
       <Feedback value={action.feedback} />
-      <div className="form-actions"><button className="btn primary" disabled={action.busy || submitted}>Enviar pedido</button></div>
+      <div className="form-actions"><button className="btn primary" disabled={action.busy || submitted}>Submit request</button></div>
     </form>
   </Overlay>
 }
@@ -78,8 +78,8 @@ export function LiveCatalog({ session }: SessionProps) {
   const filters = { q: url.get('pesquisa'), provider: url.get('fornecedor'), category: url.get('categoria'),
     state: url.get('estado'), duration: url.get('duracao'), mandatory: url.get('obrigatoria') === 'sim', page: Math.max(0, Number(url.get('pagina')) || 0) }
   const filtersForMenu = [
-    { key: 'fornecedor', label: 'Fornecedor', options: providers.map(value => ({ value, label: providerNames[value] })) },
-    { key: 'duracao', label: 'Duração', options: [{ value: 'curta', label: 'Curta' }, { value: 'longa', label: 'Longa' }] },
+    { key: 'fornecedor', label: 'Provider', options: providers.map(value => ({ value, label: providerNames[value] })) },
+    { key: 'duracao', label: 'Duration', options: [{ value: 'curta', label: 'Short' }, { value: 'longa', label: 'Long' }] },
   ]
   const [edit, setEdit] = useState<ApiCourse | null>()
   const [request, setRequest] = useState<ApiCourse>()
@@ -98,49 +98,49 @@ export function LiveCatalog({ session }: SessionProps) {
   }, JSON.stringify(filters))
   const action = useAction()
   return <>
-    <PageTitle title="Catálogo" description="Pesquise as formações disponíveis por título, fornecedor ou categoria."
-      actions={training && <button className="btn primary" onClick={() => setEdit(null)}><Icon name="plus" size={16} /> Nova formação</button>} />
+    <PageTitle title="Catalogue" description="Find courses by title, provider or category."
+      actions={training && <button className="btn primary" onClick={() => setEdit(null)}><Icon name="plus" size={16} /> New course</button>} />
     <Card className="filter-card">
       <form className="form" onSubmit={event => {
         const field = formData(event)
         url.set({ pesquisa: field('q'), categoria: field('category'), estado: field('state'), pagina: null })
       }}>
         <div className="fields filters">
-          <Field label="Pesquisar"><input name="q" type="search" key={filters.q} defaultValue={filters.q} /></Field>
-          <Field label="Categoria"><select name="category" key={filters.category} defaultValue={filters.category}><option value="">Todas</option>{categories.value?.map(category => <option key={category} value={category}>{categoryName(category)}</option>)}</select></Field>
-          {training && <Field label="Estado"><select name="state" key={filters.state} defaultValue={filters.state}><option value="">Todos</option><option value="active">Ativas</option><option value="inactive">Desativadas</option></select></Field>}
+          <Field label="Search"><input name="q" type="search" key={filters.q} defaultValue={filters.q} /></Field>
+          <Field label="Category"><select name="category" key={filters.category} defaultValue={filters.category}><option value="">All</option>{categories.value?.map(category => <option key={category} value={category}>{categoryName(category)}</option>)}</select></Field>
+          {training && <Field label="Status"><select name="state" key={filters.state} defaultValue={filters.state}><option value="">All</option><option value="active">Active</option><option value="inactive">Inactive</option></select></Field>}
         </div>
         <FilterChips fields={filtersForMenu} active={key => url.get(key) ? [url.get(key)] : []}
           onChange={(key, values) => url.set({ [key]: values.at(-1) ?? null, pagina: null })}
           onClear={() => url.set({ fornecedor: null, duracao: null, obrigatoria: null, pagina: null })} />
         {session.role === 'EMPLOYEE' && <label className="check"><input type="checkbox" checked={filters.mandatory}
-          onChange={event => url.set({ obrigatoria: event.target.checked ? 'sim' : null, pagina: null })} /> Obrigatória para mim</label>}
+          onChange={event => url.set({ obrigatoria: event.target.checked ? 'sim' : null, pagina: null })} /> Mandatory for me</label>}
         {categories.error && <Loading {...categories} />}
-        <div className="form-actions"><button className="btn primary">Pesquisar</button></div>
+        <div className="form-actions"><button className="btn primary">Search</button></div>
       </form>
     </Card>
     <Feedback value={action.feedback} />
     {!result.value ? <Card><Loading {...result} /></Card> : <>
-      {!result.value.items.length && <Card><Empty>A pesquisa não devolveu formações.</Empty></Card>}
+      {!result.value.items.length && <Card><Empty>No courses match your search.</Empty></Card>}
       <div className="catalog-grid">{result.value.items.map(course => <Card className="course-card" key={course.courseId}>
-        <div className="card-heading"><ProviderMark provider={providerNames[course.provider]} /><ApiStatus value={course.active ? 'ACTIVE' : 'INACTIVE'} label={course.active ? 'Ativa' : 'Desativada'} /></div>
+        <div className="card-heading"><ProviderMark provider={providerNames[course.provider]} /><ApiStatus value={course.active ? 'ACTIVE' : 'INACTIVE'} label={course.active ? 'Active' : 'Inactive'} /></div>
         <h2>{course.title}</h2><p className="muted small">{course.description}</p>
-        <div className="course-meta"><span>{providerNames[course.provider]}{course.category && ` · ${categoryName(course.category)}`}{course.durationHours !== null && ` · ${course.durationHours} h`}</span><strong>{course.costEur ? money(course.costEur) : 'Gratuita'}</strong></div>
+        <div className="course-meta"><span>{providerNames[course.provider]}{course.category && ` · ${categoryName(course.category)}`}{course.durationHours !== null && ` · ${course.durationHours} h`}</span><strong>{course.costEur ? money(course.costEur) : 'Free'}</strong></div>
         <div className="actions">
           <ExternalLink url={course.externalUrl} />
-          {session.role === 'EMPLOYEE' && course.active && (course.costEur ? <button className="btn small-btn primary" onClick={() => setRequest(course)}>Pedir aprovação</button>
+          {session.role === 'EMPLOYEE' && course.active && (course.costEur ? <button className="btn small-btn primary" onClick={() => setRequest(course)}>Request approval</button>
             : <button className="btn small-btn primary" disabled={action.busy || enrolled.includes(course.courseId)} onClick={() => void action.run(async () => {
               await learningHubApi.enrol(session, course.courseId)
               setEnrolled(previous => [...previous, course.courseId])
-              return 'Inscrição registada.'
-            })}>{enrolled.includes(course.courseId) ? 'Inscrição registada' : 'Inscrever-me'}</button>)}
+              return 'Enrolment confirmed.'
+            })}>{enrolled.includes(course.courseId) ? 'Enrolment confirmed' : 'Inscrever-me'}</button>)}
           {training && <>
-            <button className="btn small-btn" onClick={() => setEdit(course)}>Editar</button>
+            <button className="btn small-btn" onClick={() => setEdit(course)}>Edit</button>
             <button className="btn small-btn" disabled={action.busy} onClick={() => void action.run(async () => {
               await learningHubApi.setCourseActive(session, course.courseId, !course.active)
               result.retry()
-              return course.active ? 'Formação desativada.' : 'Formação reativada.'
-            })}>{course.active ? 'Desativar' : 'Reativar'}</button>
+              return course.active ? 'Course deactivated.' : 'Course reactivated.'
+            })}>{course.active ? 'Deactivate' : 'Reactivate'}</button>
           </>}
         </div>
       </Card>)}</div>

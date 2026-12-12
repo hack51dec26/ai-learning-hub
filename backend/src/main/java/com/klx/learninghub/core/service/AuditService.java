@@ -60,7 +60,11 @@ public class AuditService {
     }
 
     public record Filter(Long actorEmployeeId, String entityType, String entityId, String action, Long importBatchId,
-                         java.time.LocalDate from, java.time.LocalDate to) {
+                         java.time.LocalDate from, java.time.LocalDate to, com.klx.learninghub.shared.domain.AppRole actorRole) {
+        public Filter(Long actorEmployeeId, String entityType, String entityId, String action, Long importBatchId,
+                      java.time.LocalDate from, java.time.LocalDate to) {
+            this(actorEmployeeId, entityType, entityId, action, importBatchId, from, to, null);
+        }
     }
 
     public record Row(Long auditId, java.time.Instant occurredAt, Long actorEmployeeId, String actorRole, String action, String entityType,
@@ -73,6 +77,7 @@ public class AuditService {
         java.util.List<Object> args = new java.util.ArrayList<>();
         StringBuilder where = new StringBuilder(" where true");
         if (f.actorEmployeeId() != null) { where.append(" and actor_employee_id = ?"); args.add(f.actorEmployeeId()); }
+        if (f.actorRole() != null) { where.append(" and actor_role = ?::app_role"); args.add(f.actorRole().name()); }
         if (f.entityType() != null) { where.append(" and entity_type = ?"); args.add(f.entityType()); }
         if (f.entityId() != null) { where.append(" and entity_id = ?"); args.add(f.entityId()); }
         if (f.action() != null) { where.append(" and action = ?"); args.add(f.action()); }

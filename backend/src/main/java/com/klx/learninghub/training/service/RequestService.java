@@ -47,7 +47,7 @@ public class RequestService {
     public record RequestView(String requestId, Long employeeId, String courseId, String certificationId, String title, LocalDate requestDate,
                               BigDecimal costEur, BigDecimal durationHours, String justification, String costCentre, RequestState state,
                               List<ApprovalRole> stages, ApprovalRole currentStage, List<ApprovalLine> approvals, String resultingAssignmentId,
-                              boolean implemented) {
+                              boolean implemented, String employeeName, String businessUnit, String provider) {
     }
 
     public record Page(List<RequestView> items, int page, int size, long totalElements) {
@@ -97,10 +97,10 @@ public class RequestService {
         boolean hasCourse = in.courseId() != null && !in.courseId().isBlank();
         boolean hasCert = in.certificationId() != null && !in.certificationId().isBlank();
         if (hasCourse == hasCert) {
-            throw new ApiException.BadRequest("TARGET_REQUIRED", "Indique exatamente um de courseId ou certificationId.");
+            throw new ApiException.BadRequest("TARGET_REQUIRED", "Provide either courseId or certificationId.");
         }
         if (in.justification() == null || in.justification().isBlank()) {
-            throw new ApiException.BadRequest("JUSTIFICATION_REQUIRED", "A justificação é obrigatória.");
+            throw new ApiException.BadRequest("JUSTIFICATION_REQUIRED", "Enter a justification.");
         }
         BigDecimal cost;
         BigDecimal hours = in.durationHours();
@@ -113,7 +113,7 @@ public class RequestService {
             cost = in.costEur() == null ? BigDecimal.ZERO : in.costEur();
         }
         if (cost.signum() < 0) {
-            throw new ApiException.BadRequest("INVALID_COST", "O custo não pode ser negativo.");
+            throw new ApiException.BadRequest("INVALID_COST", "The cost must be zero or greater.");
         }
         return create(s.employeeId(), hasCourse ? in.courseId() : null, hasCert ? in.certificationId() : null, cost, hours, in.justification().trim(), in.costCentre(), s);
     }
@@ -141,7 +141,7 @@ public class RequestService {
     @Transactional
     public RequestView decide(Session s, String requestId, DecisionRequest in) {
         if (in.decision() == null) {
-            throw new ApiException.BadRequest("DECISION_REQUIRED", "Indique a decisão (APPROVED ou REJECTED).");
+            throw new ApiException.BadRequest("DECISION_REQUIRED", "Choose APPROVED or REJECTED.");
         }
         jdbc.query("select request_id from training_request where request_id = ? for update", rs -> { }, requestId);   // serializa decisões concorrentes
         RequestView v = load(requestId);
@@ -149,19 +149,19 @@ public class RequestService {
             case MANAGER -> ApprovalRole.MANAGER;
             case TRAINING -> ApprovalRole.TRAINING;
             case FINANCE -> ApprovalRole.FINANCE;
-            default -> throw new ApiException.Forbidden("Este role não aprova pedidos.");
+            default -> throw new ApiException.Forbidden("This role cannot approve requests.");
         };
         if (v.state() != RequestState.PENDING) {
-            throw new ApiException.BusinessRule("REQUEST_CLOSED", "O pedido já está " + v.state() + ": não aceita mais decisões.");
+            throw new ApiException.BusinessRule("REQUEST_CLOSED", "The request is already " + v.state() + " and can no longer be decided.");
         }
         if (!v.stages().contains(role)) {
-            throw new ApiException.BusinessRule("STAGE_NOT_APPLICABLE", "A etapa " + role + " não se aplica a este pedido.");
+            throw new ApiException.BusinessRule("STAGE_NOT_APPLICABLE", "Stage " + role + " does not apply to this request.");
         }
         if (role != v.currentStage()) {
-            throw new ApiException.BusinessRule("STAGE_NOT_CURRENT", "Ainda não é a vez de " + role + ": a etapa atual é " + v.currentStage() + ".");
+            throw new ApiException.BusinessRule("STAGE_NOT_CURRENT", "This request is not ready for " + role + ". The current stage is " + v.currentStage() + ".");
         }
         if (s.employeeId().equals(v.employeeId())) {
-            throw new ApiException.Forbidden("Ninguém aprova o seu próprio pedido.");
+            throw new ApiException.Forbidden("You cannot approve your own request.");
         }
         requireApprover(s, role, v.employeeId());
 
@@ -177,14 +177,14 @@ public class RequestService {
         String title = after.title();
         if (after.state() == RequestState.REJECTED) {
             notifications.send(after.employeeId(), AppRole.EMPLOYEE, NotificationType.APPROVAL_REJECTED, "training_request", requestId,
-                    "request-rejected:" + requestId, "Pedido " + requestId + " rejeitado (" + role + "): " + title + ".", s.employeeId());
+                    "request-rejected:" + requestId, "Request " + requestId + " rejected (" + role + "): " + title + ".", s.employeeId());
         } else if (after.state() == RequestState.APPROVED) {
             if (after.courseId() != null) {
                 String assignmentId = assignments.createFromApprovedRequest(after.employeeId(), after.courseId(), requestId);
                 jdbc.update("update training_request set resulting_assignment_id = ? where request_id = ?", assignmentId, requestId);
             }
             notifications.send(after.employeeId(), AppRole.EMPLOYEE, NotificationType.APPROVAL_APPROVED, "training_request", requestId,
-                    "request-approved:" + requestId, "Pedido " + requestId + " aprovado: " + title + ".", s.employeeId());
+                    "request-approved:" + requestId, "Request " + requestId + " approved: " + title + ".", s.employeeId());
         } else {
             notifyStage(after, after.currentStage(), s.employeeId());
         }
@@ -195,13 +195,13 @@ public class RequestService {
     private void requireApprover(Session s, ApprovalRole role, Long requesterId) {
         if (role == ApprovalRole.MANAGER) {
             if (!s.employeeId().equals(hierarchy.managerIdOf(requesterId))) {
-                throw new ApiException.Forbidden("Só o gestor direto do requerente aprova a etapa de Manager.");
+                throw new ApiException.Forbidden("Only the requester's direct manager can approve the Manager stage.");
             }
             return;
         }
         Long n = jdbc.queryForObject("select count(*) from approver_config where role = ?::approval_role and employee_id = ? and active", Long.class, role.name(), s.employeeId());
         if (n == null || n == 0) {
-            throw new ApiException.Forbidden("Não está configurado como aprovador de " + role + ".");
+            throw new ApiException.Forbidden("You are not configured as an approver for " + role + ".");
         }
     }
 
@@ -210,7 +210,7 @@ public class RequestService {
             return;
         }
         int seq = v.stages().indexOf(stage) + 1;
-        String msg = "Pedido " + v.requestId() + " aguarda a sua aprovação (" + stage + "): " + v.title() + ".";
+        String msg = "Request " + v.requestId() + " awaits your approval (" + stage + "): " + v.title() + ".";
         if (stage == ApprovalRole.MANAGER) {
             Long manager = hierarchy.managerIdOf(v.employeeId());
             if (manager != null) {
@@ -234,7 +234,7 @@ public class RequestService {
                 || (s.role() == AppRole.FINANCE && v.stages().contains(ApprovalRole.FINANCE))
                 || (s.role() == AppRole.MANAGER && hierarchy.isDirectReport(s.employeeId(), v.employeeId()));
         if (!ok) {
-            throw new ApiException.Forbidden("Sem acesso a este pedido.");
+            throw new ApiException.Forbidden("You cannot access this request.");
         }
         return v;
     }
@@ -309,15 +309,15 @@ public class RequestService {
     @Transactional
     public List<Approver> configureApprovers(Session training, ApprovalRole role, List<Long> employeeIds) {
         if (role == ApprovalRole.MANAGER) {
-            throw new ApiException.BadRequest("MANAGER_NOT_CONFIGURABLE", "O aprovador de Manager é sempre o gestor direto do requerente.");
+            throw new ApiException.BadRequest("MANAGER_NOT_CONFIGURABLE", "The approver for the Manager stage is the requester's direct manager.");
         }
         if (employeeIds == null || employeeIds.isEmpty()) {
-            throw new ApiException.BadRequest("APPROVER_REQUIRED", "Indique pelo menos um aprovador (a etapa não pode ficar sem ninguém).");
+            throw new ApiException.BadRequest("APPROVER_REQUIRED", "Select at least one approver for this stage.");
         }
         for (Long id : employeeIds) {
             Long n = jdbc.queryForObject("select count(*) from employee where employee_id = ?", Long.class, id);
             if (n == null || n == 0) {
-                throw new ApiException.BadRequest("UNKNOWN_EMPLOYEE", "Colaborador " + id + " inexistente.");
+                throw new ApiException.BadRequest("UNKNOWN_EMPLOYEE", "Employee " + id + " was not found.");
             }
         }
         List<Long> before = jdbc.queryForList("select employee_id from approver_config where role = ?::approval_role and active order by 1", Long.class, role.name());
@@ -334,20 +334,20 @@ public class RequestService {
     private void requireOwnCertification(Session s, String certificationId) {
         List<Long> owner = jdbc.queryForList("select employee_id from certification where certification_id = ?", Long.class, certificationId);
         if (owner.isEmpty()) {
-            throw new ApiException.NotFound("Certificação não encontrada.");
+            throw new ApiException.NotFound("Certification not found.");
         }
         if (!owner.get(0).equals(s.employeeId())) {
-            throw new ApiException.Forbidden("Só pode pedir aprovação para as suas certificações.");
+            throw new ApiException.Forbidden("You can request approval only for your own certifications.");
         }
     }
 
     RequestView load(String requestId) {
         List<Map<String, Object>> rows = jdbc.queryForList("select r.request_id, r.employee_id, r.course_id, r.certification_id, "
                 + "coalesce(c.title, ce.name, r.request_id) title, r.request_date, r.cost_eur, r.duration_hours, r.justification, r.cost_centre, "
-                + "r.resulting_assignment_id from training_request r left join course c on c.course_id = r.course_id "
+                + "r.resulting_assignment_id, e.full_name employee_name, e.primary_bu bu_code, c.provider::text provider " + "from training_request r join employee e on e.employee_id = r.employee_id left join course c on c.course_id = r.course_id "
                 + "left join certification ce on ce.certification_id = r.certification_id where r.request_id = ?", requestId);
         if (rows.isEmpty()) {
-            throw new ApiException.NotFound("Pedido não encontrado.");
+            throw new ApiException.NotFound("Request not found.");
         }
         Map<String, Object> r = rows.get(0);
         BigDecimal cost = (BigDecimal) r.get("cost_eur");
@@ -363,7 +363,8 @@ public class RequestService {
         return new RequestView(requestId, ((Number) r.get("employee_id")).longValue(), (String) r.get("course_id"), (String) r.get("certification_id"),
                 (String) r.get("title"), ((java.sql.Date) r.get("request_date")).toLocalDate(), cost, (BigDecimal) r.get("duration_hours"),
                 (String) r.get("justification"), (String) r.get("cost_centre"), state, stages, currentStage(stages, approvals), approvals,
-                (String) r.get("resulting_assignment_id"), Boolean.TRUE.equals(implemented));
+                (String) r.get("resulting_assignment_id"), Boolean.TRUE.equals(implemented),
+                (String) r.get("employee_name"), (String) r.get("bu_code"), (String) r.get("provider"));
     }
 
     private static Map<String, Object> snapshot(RequestView v) {

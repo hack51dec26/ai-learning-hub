@@ -129,7 +129,7 @@ public class IfcamSyncService {
         List<RunSummary> l = jdbc.query("select run_id, reference_date, started_at, summary::text from ifcam_sync_run where run_id = ?", (rs, i) -> new RunSummary(rs.getLong(1),
                 rs.getObject(2, java.time.LocalDate.class), rs.getTimestamp(3).toInstant(), parse(rs.getString(4))), runId);
         if (l.isEmpty()) {
-            throw new ApiException.NotFound("Execução inexistente.");
+            throw new ApiException.NotFound("Run not found.");
         }
         return l.get(0);
     }

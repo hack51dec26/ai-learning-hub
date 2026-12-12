@@ -37,20 +37,22 @@ export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
 }
 
 export const complianceLabels: Record<Compliance, string> = {
-  Compliant: 'Em dia', 'At Risk': 'Em risco', 'Non-Compliant': 'Em atraso', Unresolved: 'Por resolver', 'Not Applicable': 'Não aplicável',
+  Compliant: 'On track', 'At Risk': 'At risk', 'Non-Compliant': 'Overdue', Unresolved: 'Unresolved', 'Not Applicable': 'Not applicable',
 }
 const complianceTones: Record<Compliance, string> = {
   Compliant: 'green', 'At Risk': 'amber', 'Non-Compliant': 'red', Unresolved: 'neutral', 'Not Applicable': 'neutral',
 }
 export const trainingLabels: Record<TrainingStatus, string> = {
-  Completed: 'Concluída', 'Not Completed': 'Não concluída', 'In Progress': 'Em curso', 'Not Started': 'Por iniciar',
+  Completed: 'Completed', 'Not Completed': 'Incomplete', 'In Progress': 'In progress', 'Not Started': 'Not started',
 }
-export const learningTypes = { Mandatory: 'Obrigatória', Recommendation: 'Recomendação', Voluntary: 'Voluntária' }
-export const count = (value: number) => value.toLocaleString('pt-PT')
-export const money = (value: number) => new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR' }).format(value)
-export const number = (value: number, precision: number) => value.toLocaleString('pt-PT', { minimumFractionDigits: precision, maximumFractionDigits: precision })
+export const learningTypes = { Mandatory: 'Mandatory', Recommendation: 'Recommendation', Voluntary: 'Voluntary' }
+export const count = (value: number) => value.toLocaleString('en-GB')
+export const money = (value: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'EUR' }).format(value)
+export const number = (value: number, precision: number) => value.toLocaleString('en-GB', { minimumFractionDigits: precision, maximumFractionDigits: precision })
+const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 export function date(value: string | null) {
-  return value ? value.slice(0, 10).split('-').reverse().join('/') : '—'
+  const timestamp = value ? Date.parse(value.slice(0, 10)) : NaN
+  return Number.isFinite(timestamp) ? dateFormat.format(timestamp) : '—'
 }
 export function metricValue(metric: Pick<Metric, 'value' | 'format'>) {
   if (metric.value === null) return 'N/A'
@@ -63,7 +65,7 @@ export function Badge({ children, tone = 'neutral' }: { children: ReactNode; ton
   return <span className={`badge ${tone}`}>{children}</span>
 }
 export function Status({ value }: { value: Compliance | null }) {
-  return <Badge tone={value ? complianceTones[value] : 'neutral'}>{value ? complianceLabels[value] : 'Indisponível'}</Badge>
+  return <Badge tone={value ? complianceTones[value] : 'neutral'}>{value ? complianceLabels[value] : 'Unavailable'}</Badge>
 }
 export function ProviderMark({ provider }: { provider: Provider }) {
   return <span className={`provider ${provider.toLowerCase()}`} aria-hidden="true">{{ IFCAM: 'IF', LinkedIn: 'in', Pluralsight: 'PS' }[provider]}</span>
@@ -88,11 +90,11 @@ export function Tile({ label, value, detail, icon, tone, attention, onClick }: {
   return onClick ? <button className="tile" data-attention={attention} onClick={onClick}>{contents}</button>
     : <div className="tile" data-attention={attention}>{contents}</div>
 }
-export function Table({ headers, rows, empty = 'Sem registos para mostrar.' }: {
+export function Table({ headers, rows, empty = 'No records to display.' }: {
   headers: string[]; rows: { id: string; cells: ReactNode[] }[]; empty?: string;
 }) {
   if (!rows.length) return <Empty>{empty}</Empty>
-  return <div className="table-scroll" tabIndex={0} role="region" aria-label="Tabela de resultados"><table>
+  return <div className="table-scroll" tabIndex={0} role="region" aria-label="Results table"><table>
     <thead><tr>{headers.map((header, index) => <th key={index} scope="col">{header}</th>)}</tr></thead>
     <tbody>{rows.map(row => <tr key={row.id}>{row.cells.map((cell, index) => <td key={index}>{cell ?? '—'}</td>)}</tr>)}</tbody>
   </table></div>
@@ -114,11 +116,11 @@ export function Overlay({ title, children, onClose, drawer = false }: { title: s
   }, [])
   return <dialog ref={dialog} className={drawer ? 'dialog drawer' : 'dialog'} aria-labelledby={heading}
     onCancel={event => { event.preventDefault(); onClose() }}>
-    <div className="dialog-heading"><h2 id={heading}>{title}</h2><button className="icon-btn" type="button" aria-label="Fechar" onClick={onClose}><Icon name="x" /></button></div>
+    <div className="dialog-heading"><h2 id={heading}>{title}</h2><button className="icon-btn" type="button" aria-label="Close" onClick={onClose}><Icon name="x" /></button></div>
     <div className="dialog-body">{error && <ErrorMessage>{error}</ErrorMessage>}{children}</div>
   </dialog>
 }
-export function ExternalLink({ url, children = 'Abrir curso' }: { url: string; children?: ReactNode }) {
+export function ExternalLink({ url, children = 'Open course' }: { url: string; children?: ReactNode }) {
   if (!/^https?:\/\//i.test(url)) return null
   return <a className="btn small-btn" href={url} target="_blank" rel="noopener noreferrer">{children}<Icon name="external" size={14} /></a>
 }
@@ -131,13 +133,13 @@ export function formData(event: React.FormEvent<HTMLFormElement>) {
 export type AttentionTone = 'overdue' | 'at-risk'
 export type StatusVariant = AttentionTone | 'on-track' | 'done' | 'pending-me' | 'pending' | 'rejected' | 'na'
 const statusPresentation: Record<StatusVariant, { label: string; icon: IconName }> = {
-  overdue: { label: 'Em atraso', icon: 'alert' },
-  'at-risk': { label: 'Em risco', icon: 'clock' },
-  'on-track': { label: 'Em dia', icon: 'check' },
-  done: { label: 'Concluída', icon: 'check' },
-  'pending-me': { label: 'Aguarda a sua decisão', icon: 'arrow' },
-  pending: { label: 'Pendente', icon: 'clock' },
-  rejected: { label: 'Rejeitado', icon: 'x' },
+  overdue: { label: 'Overdue', icon: 'alert' },
+  'at-risk': { label: 'At risk', icon: 'clock' },
+  'on-track': { label: 'On track', icon: 'check' },
+  done: { label: 'Completed', icon: 'check' },
+  'pending-me': { label: 'Awaiting your decision', icon: 'arrow' },
+  pending: { label: 'Pending', icon: 'clock' },
+  rejected: { label: 'Rejected', icon: 'x' },
   na: { label: '—', icon: 'file' },
 }
 export function StatusBadge({ variant, label, hint }: { variant: StatusVariant; label?: string; hint?: string }) {
@@ -157,7 +159,7 @@ export function ActionInbox({ children, empty, action, attention }: {
   children?: ReactNode; empty?: string; action?: ReactNode; attention?: AttentionTone
 }) {
   return <section className="action-inbox" data-attention={attention}>
-    <div className="action-heading"><span className="tile-icon"><Icon name={empty ? 'check' : 'bell'} size={19} /></span><h2>Ação necessária</h2></div>
+    <div className="action-heading"><span className="tile-icon"><Icon name={empty ? 'check' : 'bell'} size={19} /></span><h2>Action needed</h2></div>
     {empty ? <div className="table-empty"><p>{empty}</p>{action}</div> : <div className="action-items">{children}</div>}
   </section>
 }

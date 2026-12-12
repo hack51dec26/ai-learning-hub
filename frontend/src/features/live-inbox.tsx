@@ -18,25 +18,25 @@ export function EmployeeInbox({ session }: SessionProps) {
   return <>
     <a className="hero compliance-link" href={target}>
       <div className="hero-content">
-        <div className="hero-label"><span><Icon name="award" size={19} /></span> O meu estado de compliance</div>
+        <div className="hero-label"><span><Icon name="award" size={19} /></span> My compliance status</div>
         <ApiStatus value={compliance.status} />
-        <p>{urgentCount ? `${count(urgentCount)} de ${count(total)} formações ${overdue ? 'em atraso' : 'em risco'}`
-          : `${count(total)} ${total === 1 ? 'formação obrigatória' : 'formações obrigatórias'}`}</p>
+        <p>{urgentCount ? `${count(urgentCount)} de ${count(total)} ${total === 1 ? 'course' : 'courses'} ${overdue ? 'overdue' : 'at risk'}`
+          : `${count(total)} ${total === 1 ? 'mandatory course' : 'mandatory courses'}`}</p>
       </div>
-      <span className="hero-deadline"><Icon name="arrow" size={22} /> Ver formações</span>
+      <span className="hero-deadline"><Icon name="arrow" size={22} /> View my training</span>
     </a>
-    <ActionInbox attention={attentionOf(urgent[0]?.compliance)} empty={!urgent.length ? 'Está tudo em dia.' : undefined}
-      action={<a className="btn small-btn" href={routeHref('catalog')}>Explorar o catálogo</a>}>
+    <ActionInbox attention={attentionOf(urgent[0]?.compliance)} empty={!urgent.length ? 'Everything is up to date.' : undefined}
+      action={<a className="btn small-btn" href={routeHref('catalog')}>Browse the catalogue</a>}>
       {urgent.slice(0, 5).map(row => {
         const url = row.courseId ? courseUrls?.[row.courseId] : undefined
         return <InboxItem key={row.courseId} title={<Truncate>{row.title}</Truncate>} icon={row.compliance === 'NON_COMPLIANT' ? 'alert' : 'clock'}
           attention={attentionOf(row.compliance)}
           status={<ApiStatus value={row.compliance} hint={dayHint(relativeDays(row.targetDate, compliance.referenceDate))} />}
-          action={url ? <ExternalLink url={url}>Começar</ExternalLink> : <a className="btn small-btn" href={target}>Ver formação</a>}>
-          Prazo {date(row.targetDate)}
+          action={url ? <ExternalLink url={url}>Start course</ExternalLink> : <a className="btn small-btn" href={target}>View course</a>}>
+          Deadline {date(row.targetDate)}
         </InboxItem>
       })}
-      {urgent.length > 5 && <a className="text-btn" href={target}>Consultar as {count(urgent.length)} formações prioritárias <Icon name="arrow" size={15} /></a>}
+      {urgent.length > 5 && <a className="text-btn" href={target}>View all {count(urgent.length)} priority courses <Icon name="arrow" size={15} /></a>}
     </ActionInbox>
   </>
 }
@@ -48,21 +48,21 @@ export function TrainingInbox({ session }: SessionProps) {
       learningHubApi.movements(session, signal), learningHubApi.imports(session, signal),
     ])
     return [
-      { title: 'Pedidos por aprovar', count: requests.length, icon: 'file', href: routeHref('requests', { estado: 'aguardam-me' }), description: 'Reveja os pedidos que aguardam a sua decisão.' },
-      { title: 'Certificações por validar', count: certifications.length, icon: 'award', href: routeHref('certifications', { estado: 'por-validar' }), description: 'Confirme as evidências enviadas pelos colaboradores.' },
-      { title: 'Movimentos de RH pendentes', count: movements.filter(row => row.state === 'PENDING').length, icon: 'users', href: routeHref('movements', { estado: 'pendentes' }), description: 'Consulte as alterações elegíveis na data de referência.' },
-      { title: 'Importações com erros', count: imports.filter(row => (row.diagnosticsBySeverity?.ERROR ?? 0) > 0).length, icon: 'alert', href: routeHref('imports', { estado: 'erros' }), description: 'Abra os diagnósticos dos lotes com erros.' },
+      { title: 'Requests awaiting approval', count: requests.length, icon: 'file', href: routeHref('requests', { estado: 'aguardam-me' }), description: 'Review the requests awaiting your decision.' },
+      { title: 'Certifications awaiting validation', count: certifications.length, icon: 'award', href: routeHref('certifications', { estado: 'por-validar' }), description: 'Review the evidence submitted by employees.' },
+      { title: 'Pending HR movements', count: movements.filter(row => row.state === 'PENDING').length, icon: 'users', href: routeHref('movements', { estado: 'pendentes' }), description: 'Review changes eligible on the reference date.' },
+      { title: 'Imports with errors', count: imports.filter(row => (row.diagnosticsBySeverity?.ERROR ?? 0) > 0).length, icon: 'alert', href: routeHref('imports', { estado: 'errors' }), description: 'Review diagnostics for batches with errors.' },
     ] as const
   })
   return <>
-    <PageTitle title="Fila de trabalho" />
+    <PageTitle title="Work queue" />
     {!result.value ? <Card><Loading {...result} /></Card> : <ActionInbox
       attention={result.value.some(item => item.icon === 'alert' && item.count > 0) ? 'overdue' : undefined}
-      empty={!result.value.some(item => item.count) ? 'Está tudo em dia.' : undefined}
-      action={<a className="btn small-btn" href={routeHref('executive')}>Abrir dashboard executivo</a>}>
+      empty={!result.value.some(item => item.count) ? 'Everything is up to date.' : undefined}
+      action={<a className="btn small-btn" href={routeHref('executive')}>Open executive dashboard</a>}>
       {result.value.map(item => <InboxItem key={item.title} icon={item.icon} title={`${count(item.count)} · ${item.title}`}
         attention={item.icon === 'alert' && item.count > 0 ? 'overdue' : undefined}
-        action={<a className={item.count ? 'btn small-btn primary' : 'btn small-btn'} href={item.href}>Abrir lista</a>}>{item.description}</InboxItem>)}
+        action={<a className={item.count ? 'btn small-btn primary' : 'btn small-btn'} href={item.href}>Open list</a>}>{item.description}</InboxItem>)}
     </ActionInbox>}
   </>
 }

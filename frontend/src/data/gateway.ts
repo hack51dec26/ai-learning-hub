@@ -110,14 +110,14 @@ async function responseFor(path: string, session?: ApiSession, init?: RequestIni
     response = await fetch(apiBase + path, { ...init, headers })
   } catch (error) {
     if (init?.signal?.aborted) throw error
-    throw new Error('Não foi possível contactar a API do Learning Hub.')
+    throw new Error('Could not reach the Learning Hub API.')
   }
   if (!response.ok) {
-    if (response.status === 401) throw new Error('A API recusou a sessão selecionada.')
-    if (response.status === 403) throw new Error('Este recurso não está disponível para o perfil selecionado.')
-    if (response.status >= 500) throw new Error(`O serviço está indisponível (${response.status}).`)
+    if (response.status === 401) throw new Error('The API rejected the selected session.')
+    if (response.status === 403) throw new Error('This resource is unavailable for the selected role.')
+    if (response.status >= 500) throw new Error(`The service is unavailable (${response.status}).`)
     const problem = await response.json().catch(() => null) as { detail?: string } | null
-    throw new Error(problem?.detail || `O pedido falhou (${response.status}).`)
+    throw new Error(problem?.detail || `The request failed (${response.status}).`)
   }
   return response
 }
@@ -125,7 +125,7 @@ async function responseFor(path: string, session?: ApiSession, init?: RequestIni
 async function request<T>(path: string, session?: ApiSession, init?: RequestInit): Promise<T> {
   const response = await responseFor(path, session, init)
   if (!response.headers.get('content-type')?.includes('application/json')) {
-    throw new Error('A API não devolveu JSON. Verifique a configuração do endereço.')
+    throw new Error('The API returned an unexpected response. Check the API address.')
   }
   return response.json() as Promise<T>
 }
@@ -147,14 +147,14 @@ function json(method: 'POST' | 'PUT', body?: unknown, signal?: AbortSignal): Req
 
 async function list<T>(path: string, session: ApiSession, signal: AbortSignal) {
   const values = await request<T[]>(path, session, { signal })
-  if (!Array.isArray(values)) throw new Error('O serviço não devolveu a lista esperada.')
+  if (!Array.isArray(values)) throw new Error('The service did not return the expected list.')
   return values
 }
 
 async function page<T>(path: string, session: ApiSession, signal: AbortSignal) {
   const value = await request<Page<T>>(path, session, { signal })
   if (!value || !Array.isArray(value.items) || !Number.isInteger(value.totalElements)) {
-    throw new Error('O serviço não devolveu os resultados paginados esperados.')
+    throw new Error('The service did not return the expected paginated results.')
   }
   return value
 }
@@ -234,7 +234,7 @@ export const learningHubApi = {
     request<Notice>('/notifications/' + id(noticeId) + '/read', session, json('POST')),
   async notificationSocketUrl(session: ApiSession, signal: AbortSignal) {
     const { ticket, path } = await request<{ ticket: string; path: string }>('/notifications/ws-ticket', session, json('POST', undefined, signal))
-    if (!ticket || path !== '/api/ws/notifications') throw new Error('O serviço não devolveu um bilhete válido.')
+    if (!ticket || path !== '/api/ws/notifications') throw new Error('The service did not return a valid connection ticket.')
     const url = new URL(path, new URL(apiBase, window.location.origin))
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
     url.searchParams.set('ticket', ticket)
@@ -257,7 +257,7 @@ export const learningHubApi = {
     request<Kpis>(query('/kpis', filters), session, { signal }),
   async download(session: ApiSession, path: string) {
     const response = await responseFor(path, session, { headers: { Accept: 'text/csv' } })
-    if (!response.headers.get('content-type')?.includes('text/csv')) throw new Error('O serviço não devolveu um CSV.')
+    if (!response.headers.get('content-type')?.includes('text/csv')) throw new Error('The service did not return a CSV file.')
     return response.blob()
   },
   ask: (session: ApiSession, question: string, signal: AbortSignal) =>

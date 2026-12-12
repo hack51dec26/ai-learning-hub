@@ -45,12 +45,13 @@ public class AuditController {
                                                  @RequestParam(required = false) String entityId,
                                                  @RequestParam(required = false) String action,
                                                  @RequestParam(required = false) Long actorEmployeeId,
+                                                 @RequestParam(required = false) AppRole actorRole,
                                                  @RequestParam(required = false) Long importBatchId,
                                                  @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate from,
                                                  @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate to,
                                                  @RequestParam(defaultValue = "0") int page,
                                                  @RequestParam(defaultValue = "50") int size) {
-        return service.query(new AuditService.Filter(actorEmployeeId, entityType, entityId, action, importBatchId, from, to), page, size);
+        return service.query(new AuditService.Filter(actorEmployeeId, entityType, entityId, action, importBatchId, from, to, actorRole), page, size);
     }
 
     @Operation(summary = "O histórico de auditoria das ações da própria sessão (qualquer role)")

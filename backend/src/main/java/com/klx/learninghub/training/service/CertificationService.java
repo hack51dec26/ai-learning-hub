@@ -48,7 +48,8 @@ public class CertificationService {
     public record View(String certificationId, Long employeeId, String name, String issuer, LocalDate obtainedDate, LocalDate expirationDate,
                        boolean roleRelevant, ValidationState validationState, String evidenceReference, BigDecimal costEur,
                        String replacesCertificationId, Long validatedBy, LocalDate validatedAt, boolean inForce, String status,
-                       ComplianceStatus compliance, Long daysToExpiry, String replacedBy, String requestId) {
+                       ComplianceStatus compliance, Long daysToExpiry, String replacedBy, String requestId,
+                       String employeeName, String businessUnit, ComplianceStatus expiryStatus) {
     }
 
     private final JdbcTemplate jdbc;
@@ -63,19 +64,19 @@ public class CertificationService {
     public View register(Session s, RegisterRequest in) {
         List<String> errors = new ArrayList<>();
         if (in.name() == null || in.name().isBlank()) {
-            errors.add("name: obrigatório");
+            errors.add("Name is required.");
         }
         if (in.evidenceReference() == null || in.evidenceReference().isBlank()) {
-            errors.add("evidenceReference: a referência da evidência é obrigatória");
+            errors.add("Evidence reference is required.");
         }
         if (in.obtainedDate() == null) {
-            errors.add("obtainedDate: obrigatório");
+            errors.add("Date awarded is required.");
         }
         if (in.obtainedDate() != null && in.expirationDate() != null && in.expirationDate().isBefore(in.obtainedDate())) {
-            errors.add("expirationDate: não pode ser anterior à data de obtenção");
+            errors.add("Expiry date must be on or after the date awarded.");
         }
         if (in.costEur() != null && in.costEur().signum() < 0) {
-            errors.add("costEur: não pode ser negativo");
+            errors.add("Cost must be zero or greater.");
         }
         if (!errors.isEmpty()) {
             throw new ApiException.BadRequest("VALIDATION_FAILED", String.join("; ", errors));
@@ -83,10 +84,10 @@ public class CertificationService {
         if (in.replacesCertificationId() != null && !in.replacesCertificationId().isBlank()) {
             List<Long> owner = jdbc.queryForList("select employee_id from certification where certification_id = ?", Long.class, in.replacesCertificationId());
             if (owner.isEmpty()) {
-                throw new ApiException.BadRequest("REPLACED_NOT_FOUND", "A certificação a renovar não existe.");
+                throw new ApiException.BadRequest("REPLACED_NOT_FOUND", "The certification to renew was not found.");
             }
             if (!owner.get(0).equals(s.employeeId())) {
-                throw new ApiException.Forbidden("Só pode renovar as suas próprias certificações.");
+                throw new ApiException.Forbidden("You can renew only your own certifications.");
             }
         }
         jdbc.execute("select pg_advisory_xact_lock(7004)");
@@ -107,19 +108,19 @@ public class CertificationService {
     @Transactional
     public View validate(Session training, String certificationId, ValidationRequest in) {
         if (in.decision() != ValidationState.VALIDATED && in.decision() != ValidationState.REJECTED) {
-            throw new ApiException.BadRequest("DECISION_REQUIRED", "A decisão tem de ser VALIDATED ou REJECTED.");
+            throw new ApiException.BadRequest("DECISION_REQUIRED", "Choose VALIDATED or REJECTED.");
         }
         View before = view(certificationId);
         if (before.validationState() != ValidationState.PENDING) {
-            throw new ApiException.BusinessRule("ALREADY_DECIDED", "A certificação já está " + before.validationState() + ".");
+            throw new ApiException.BusinessRule("ALREADY_DECIDED", "The certification is already " + before.validationState() + ".");
         }
         if (training.employeeId().equals(before.employeeId())) {
-            throw new ApiException.Forbidden("Ninguém valida a sua própria certificação.");
+            throw new ApiException.Forbidden("You cannot validate your own certification.");
         }
         if (before.requestId() != null && in.decision() == ValidationState.VALIDATED) {
             var req = requests.load(before.requestId());
             if (req.state() != com.klx.learninghub.training.domain.RequestState.APPROVED) {
-                throw new ApiException.BusinessRule("APPROVAL_NOT_COMPLETED", "A certificação paga só se valida depois de o pedido " + before.requestId() + " estar aprovado.");
+                throw new ApiException.BusinessRule("APPROVAL_NOT_COMPLETED", "Validation requires approval of paid certification request " + before.requestId() + ".");
             }
         }
         boolean relevant = in.roleRelevant() != null ? in.roleRelevant() : before.roleRelevant();
@@ -156,9 +157,10 @@ public class CertificationService {
     /** Visão com o motivo de contar ou não e a conformidade das que estão em vigor (mesmas regras do motor). */
     View view(String id) {
         List<Map<String, Object>> rows = jdbc.queryForList("select certification_id, employee_id, name, issuer, obtained_date, expiration_date, role_relevant, "
-                + "validation_state::text vs, evidence_reference, cost_eur, replaces_certification_id, validated_by, validated_at from certification where certification_id = ?", id);
+                + "validation_state::text vs, evidence_reference, cost_eur, replaces_certification_id, validated_by, validated_at, e.full_name employee_name, e.primary_bu bu_code " +
+                "from certification c join employee e using (employee_id) where c.certification_id = ?", id);
         if (rows.isEmpty()) {
-            throw new ApiException.NotFound("Certificação não encontrada.");
+            throw new ApiException.NotFound("Certification not found.");
         }
         Map<String, Object> r = rows.get(0);
         ValidationState vs = ValidationState.valueOf((String) r.get("vs"));
@@ -191,7 +193,8 @@ public class CertificationService {
                 r.get("validated_by") == null ? null : ((Number) r.get("validated_by")).longValue(), validatedAt, inForce, status,
                 inForce ? ComplianceRules.certificationCompliance(exp, params) : null,
                 exp == null ? null : java.time.temporal.ChronoUnit.DAYS.between(ref, exp), renewals.isEmpty() ? null : renewals.get(0),
-                req.isEmpty() ? null : req.get(0));
+                req.isEmpty() ? null : req.get(0), (String) r.get("employee_name"), (String) r.get("bu_code"),
+                exp == null ? null : ComplianceRules.certificationCompliance(exp, params));
     }
 
     private static Map<String, Object> snapshot(View v) {

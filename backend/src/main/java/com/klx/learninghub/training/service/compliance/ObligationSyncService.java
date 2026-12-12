@@ -136,14 +136,14 @@ public class ObligationSyncService {
         }
         if (now != ComplianceStatus.COMPLIANT) {
             NotificationType type = now == ComplianceStatus.AT_RISK ? NotificationType.AT_RISK : NotificationType.NON_COMPLIANT;
-            String what = o.isCertification() ? "certificação" : "formação";
-            String msg = (now == ComplianceStatus.AT_RISK ? "Em risco: " : "Em incumprimento: ") + what + " '" + o.title() + "', prazo " + o.targetDate() + ".";
+            String what = o.isCertification() ? "certification" : "training";
+            String msg = (now == ComplianceStatus.AT_RISK ? "At risk: " : "Overdue: ") + what + " '" + o.title() + "', due " + o.targetDate() + ".";
             String key = "transition:" + old.id() + ":" + now.name() + ":" + o.targetDate();
             notifications.send(o.employeeId(), AppRole.EMPLOYEE, type, "training_obligation", String.valueOf(old.id()), key + ":employee", msg, null);
             Long manager = hierarchy.managerIdOf(o.employeeId());
             if (manager != null) {
                 notifications.send(manager, AppRole.MANAGER, type, "training_obligation", String.valueOf(old.id()), key + ":manager",
-                        "Equipa (colaborador " + o.employeeId() + "): " + msg, null);
+                        "Team (employee " + o.employeeId() + "): " + msg, null);
             }
         }
         jdbc.update("update obligation_status_state set last_notified_status = ?::compliance_status where obligation_id = ?", now.name(), old.id());

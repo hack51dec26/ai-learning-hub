@@ -7,7 +7,7 @@ import { prompts } from '../data/prompts'
 export function Assistant({ initial, scope, onClose }: { initial?: string; scope?: ScopeFilter; onClose: () => void }) {
   const { api, session } = useApp()
   return <AssistantChat initial={initial} onClose={onClose} suggestions={prompts[session.role]}
-    description={api.demo ? 'Experimente as perguntas sugeridas com os dados de demonstração.' : 'Consulte os dados disponíveis para a sua sessão.'}
+    description={api.demo ? 'Try the suggested questions with the demo data.' : 'Explore the data available to your session.'}
     onAsk={(question, signal) => api.ask(session, question, scope, signal)} />
 }
 
@@ -35,7 +35,7 @@ export function AssistantChat({ initial, description, suggestions, onAsk, onClos
     setMessages(previous => [...previous, { question }])
     let answer: string
     try { answer = await onAsk(question, controller.signal) }
-    catch (error) { answer = error instanceof Error ? error.message : 'Ocorreu um erro ao consultar o assistente.' }
+    catch (error) { answer = error instanceof Error ? error.message : 'The assistant could not complete the request.' }
     if (!controller.signal.aborted) {
       setMessages(previous => previous.map((entry, index) => index === previous.length - 1 ? { ...entry, answer } : entry))
       setPending(false)
@@ -50,7 +50,7 @@ export function AssistantChat({ initial, description, suggestions, onAsk, onClos
 
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [messages])
 
-  return <Overlay title="Assistente KLX" onClose={onClose} drawer>
+  return <Overlay title="KLx Assistant" onClose={onClose} drawer>
     <p className="muted">{description}</p>
     <div className="assistant-suggestions">{suggestions.map(prompt =>
       <button key={prompt} className="btn" disabled={pending} onClick={() => void ask(prompt)}>{prompt}<Icon name="arrow" size={15} /></button>)}</div>
@@ -59,8 +59,8 @@ export function AssistantChat({ initial, description, suggestions, onAsk, onClos
       <div ref={end} />
     </div>
     <form className="chat-form" onSubmit={event => { event.preventDefault(); void ask(input.trim()) }}>
-      <input aria-label="Pergunta para o assistente" placeholder="Escreva a sua pergunta" value={input} onChange={event => setInput(event.target.value)} />
-      <button className="btn primary" disabled={!input.trim() || pending}>Enviar</button>
+      <input aria-label="Question for the assistant" placeholder="Ask a question" value={input} onChange={event => setInput(event.target.value)} />
+      <button className="btn primary" disabled={!input.trim() || pending}>Send</button>
     </form>
   </Overlay>
 }

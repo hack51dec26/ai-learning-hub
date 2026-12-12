@@ -28,7 +28,7 @@ public class ImportController {
 
     public record BatchResponse(Long importBatchId, String fileName, String fileKind, String fileSha256, Integer rowCount,
                                 Instant importedAt, Long importedBy, boolean initialLoad, String status,
-                                Map<String, Long> diagnosticsByCode) {
+                                Map<String, Long> diagnosticsByCode, Map<String, Long> diagnosticsBySeverity) {
     }
 
     public record DiagnosticResponse(Long diagnosticId, DiagnosticSeverity severity, String code, String message,
@@ -44,7 +44,7 @@ public class ImportController {
 
     private BatchResponse toResponse(ImportBatch b) {
         return new BatchResponse(b.getImportBatchId(), b.getFileName(), b.getFileKind(), b.getFileSha256(), b.getRowCount(),
-                b.getImportedAt(), b.getImportedBy(), b.isInitialLoad(), b.getStatus(), service.summarize(b.getImportBatchId()));
+                b.getImportedAt(), b.getImportedBy(), b.isInitialLoad(), b.getStatus(), service.summarize(b.getImportBatchId()), service.countsBySeverity(b.getImportBatchId()));
     }
 
     @Operation(summary = "Lotes de importação (mais recentes primeiro)")

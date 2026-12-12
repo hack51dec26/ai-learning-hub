@@ -86,7 +86,7 @@ public class LearningPathService {
     public PathDefinition definition(String pathId) {
         List<String> name = jdbc.queryForList("select path_name from learning_path where path_id = ?", String.class, pathId);
         if (name.isEmpty()) {
-            throw new ApiException.NotFound("Learning path não encontrado.");
+            throw new ApiException.NotFound("Learning path not found.");
         }
         return definition(pathId, name.get(0), modules(pathId));
     }
@@ -103,19 +103,19 @@ public class LearningPathService {
     public List<Progress> assign(Session training, String pathId, AssignRequest in) {
         PathDefinition def = definition(pathId);
         if (!def.validationErrors().isEmpty()) {
-            throw new ApiException.BusinessRule("PATH_HAS_NO_MANDATORY_MODULES", "O percurso não tem módulos obrigatórios: não se pode atribuir (o progresso seria indefinido).");
+            throw new ApiException.BusinessRule("PATH_HAS_NO_MANDATORY_MODULES", "This learning path needs at least one mandatory module before it can be assigned.");
         }
         if (in.employeeIds() == null || in.employeeIds().isEmpty()) {
-            throw new ApiException.BadRequest("NO_SELECTION", "Indique os colaboradores.");
+            throw new ApiException.BadRequest("NO_SELECTION", "Select employees.");
         }
         if (in.targetDate() == null) {
-            throw new ApiException.BusinessRule("TARGET_DATE_REQUIRED", "Indique a data-alvo.");
+            throw new ApiException.BusinessRule("TARGET_DATE_REQUIRED", "Enter a deadline.");
         }
         Set<Long> active = population.activeEmployeeIds();
         List<Progress> out = new ArrayList<>();
         for (Long id : in.employeeIds().stream().distinct().toList()) {
             if (!active.contains(id)) {
-                throw new ApiException.BusinessRule("EMPLOYEE_NOT_ACTIVE", "O colaborador " + id + " não está ativo.");
+                throw new ApiException.BusinessRule("EMPLOYEE_NOT_ACTIVE", "Employee " + id + " is inactive.");
             }
             List<String> existing = jdbc.queryForList("select path_assignment_id from learning_path_assignment where employee_id = ? and path_id = ?", String.class, id, pathId);
             String assignmentId;
@@ -152,7 +152,7 @@ public class LearningPathService {
             Set<Long> reports = hierarchy.directReportIds(s.employeeId());
             all = all.stream().filter(a -> reports.contains(a.employeeId())).toList();
         } else if (s.role() != AppRole.TRAINING) {
-            throw new ApiException.Forbidden("Sem acesso às atribuições deste percurso.");
+            throw new ApiException.Forbidden("You cannot access assignments for this learning path.");
         }
         return progress(all);
     }

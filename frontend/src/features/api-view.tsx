@@ -5,7 +5,7 @@ import type { ApiSession } from '../data/gateway'
 
 export type SessionProps = { session: ApiSession }
 
-const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Ocorreu um erro ao consultar a API.'
+const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'The API could not complete the request.'
 
 export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>, key: string | number = '') {
   const [attempt, setAttempt] = useState(0)
@@ -25,7 +25,7 @@ export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>, key: strin
 }
 
 export function Loading({ error, retry }: { error?: string; retry: () => void }) {
-  return error ? <><ErrorMessage>{error}</ErrorMessage><button className="btn" onClick={retry}>Tentar novamente</button></>
+  return error ? <><ErrorMessage>{error}</ErrorMessage><button className="btn" onClick={retry}>Try again</button></>
     : <p role="status">A carregar…</p>
 }
 
@@ -61,9 +61,9 @@ export function Pagination({ result, change }: { result: Page<unknown>; change: 
   const pages = Math.ceil(result.totalElements / result.size)
   if (pages <= 1) return null
   return <div className="form-actions">
-    <button className="btn" disabled={result.page === 0} onClick={() => change(result.page - 1)}>Anterior</button>
-    <span className="muted small">Página {result.page + 1} de {pages} · {count(result.totalElements)} registos</span>
-    <button className="btn" disabled={result.page + 1 >= pages} onClick={() => change(result.page + 1)}>Seguinte</button>
+    <button className="btn" disabled={result.page === 0} onClick={() => change(result.page - 1)}>Previous</button>
+    <span className="muted small">Page {result.page + 1} de {pages} · {count(result.totalElements)} registos</span>
+    <button className="btn" disabled={result.page + 1 >= pages} onClick={() => change(result.page + 1)}>Next</button>
   </div>
 }
 
@@ -79,20 +79,19 @@ export async function saveDownload(file: Promise<Blob>, name: string) {
 }
 
 const labels: Record<string, string> = {
-  PENDING: 'Pendente', APPROVED: 'Aprovado', REJECTED: 'Rejeitado', VALIDATED: 'Validada',
-  MANDATORY: 'Obrigatória', RECOMMENDATION: 'Recomendação', VOLUNTARY: 'Voluntária',
-  COMPLIANT: 'Em dia', AT_RISK: 'Em risco', NON_COMPLIANT: 'Em atraso', NOT_APPLICABLE: 'Não aplicável',
-  UNRESOLVED: 'Por resolver', COMPLETED: 'Concluída', NOT_COMPLETED: 'Não concluída',
-  IN_PROGRESS: 'Em curso', NOT_STARTED: 'Por iniciar', ACTIVE: 'Ativo', INACTIVE: 'Inativo', UNKNOWN: 'Desconhecido',
-  MANAGER: 'Gestor', TRAINING: 'Formação', FINANCE: 'Financeiro', EMPLOYEE: 'Colaborador',
-  PENDING_ME: 'Aguarda a sua decisão', APPLIED: 'Aplicado', NOT_YET_EFFECTIVE: 'Ainda não efetivo',
-  READ: 'Lida', UNREAD: 'Por ler', ERROR: 'Erro', WARNING: 'Aviso', INFO: 'Informação',
-  ADDED: 'Adicionado', MODIFIED: 'Alterado', REMOVED: 'Removido', UNCHANGED: 'Sem alteração',
-  NOT_RELEVANT: 'Não relevante', REPLACED: 'Substituída', IN_FORCE: 'Em vigor',
-  LINKEDIN: 'LinkedIn', PLURALSIGHT: 'Pluralsight', IFCAM: 'IFCAM', SUPPLEMENTARY: 'Complementar',
+  PENDING: 'Pending', APPROVED: 'Approved', REJECTED: 'Rejected', VALIDATED: 'Validated',
+  MANDATORY: 'Mandatory', RECOMMENDATION: 'Recommendation', VOLUNTARY: 'Voluntary',
+  COMPLIANT: 'On track', AT_RISK: 'At risk', NON_COMPLIANT: 'Overdue', NOT_APPLICABLE: 'Not applicable',
+  UNRESOLVED: 'Unresolved', COMPLETED: 'Completed', NOT_COMPLETED: 'Incomplete',
+  IN_PROGRESS: 'In progress', NOT_STARTED: 'Not started', ACTIVE: 'Active', INACTIVE: 'Inactive', UNKNOWN: 'Unknown',
+  MANAGER: 'Manager', TRAINING: 'Training', FINANCE: 'Finance', EMPLOYEE: 'Employee',
+  PENDING_ME: 'Awaiting your decision', APPLIED: 'Applied', NOT_YET_EFFECTIVE: 'Not yet effective',
+  READ: 'Read', UNREAD: 'Unread', ERROR: 'Error', WARNING: 'Warning', INFO: 'Information',
+  ADDED: 'Added', MODIFIED: 'Modified', REMOVED: 'Removed', UNCHANGED: 'No change',
+  NOT_RELEVANT: 'Not relevant', REPLACED: 'Replaced', IN_FORCE: 'Effective',
+  LINKEDIN: 'LinkedIn', PLURALSIGHT: 'Pluralsight', IFCAM: 'IFCAM', SUPPLEMENTARY: 'Supplementary',
 }
 export const labelOf = (value: string | null) => value === null ? '—' : labels[value] ?? value
-export const localRate = (display: string) => display.replace(/(?<=\d)\.(?=\d+\s*%)/, ',')
 
 export function relativeDays(value: string | null, reference: string) {
   if (!value) return null
@@ -101,9 +100,9 @@ export function relativeDays(value: string | null, reference: string) {
 }
 export function dayHint(days: number | null) {
   if (days === null) return undefined
-  if (days === 0) return 'Hoje'
+  if (days === 0) return 'Today'
   const total = Math.abs(days)
-  return days < 0 ? `Há ${total} ${total === 1 ? 'dia' : 'dias'}` : `Faltam ${total} ${total === 1 ? 'dia' : 'dias'}`
+  return days < 0 ? `${total} ${total === 1 ? 'day' : 'days'} ago` : `Due in ${total} ${total === 1 ? 'day' : 'days'}`
 }
 
 export async function runBatch<T>(rows: T[], execute: (row: T) => Promise<unknown>) {

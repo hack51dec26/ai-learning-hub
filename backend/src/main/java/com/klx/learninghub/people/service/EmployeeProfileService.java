@@ -45,7 +45,7 @@ public class EmployeeProfileService {
         Employee e = employees.findById(employeeId).orElse(null);
         if (!access.canView(session, employeeId) || e == null) {
             // 404 e 403 indistinguíveis para não revelar quem existe fora do escopo.
-            throw new ApiException.Forbidden("Sem acesso a este colaborador.");
+            throw new ApiException.Forbidden("You cannot access this employee.");
         }
         LocalDate ref = config.referenceDate();
         String bu = e.getPrimaryBu() == null ? null : e.getPrimaryBu().getBuCode();
