@@ -1,0 +1,2052 @@
+{
+  "info": {
+    "_postman_id": "10145a5b-4f1a-4381-a388-cb942f6b5db6",
+    "name": "KLX Learning Hub – Fase 5",
+    "description": "Atribuições (AT01), notificações (AT06), aprovações (AT09), certificações (AT08) e learning paths (AT17).\nCorrer sobre a baseline recém-restaurada. Altera dados: depois `scripts/baseline.sh restore`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "0. Primeira carga (sem notificações retroativas)",
+      "item": [
+        {
+          "name": "Recalcular = carga inicial",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('tudo criado, sem transições', () => { pm.expect(d.created).to.eql(d.obligations); pm.expect(d.transitions).to.eql(0); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/compliance/recalculate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "compliance",
+                "recalculate"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Employee: sem notificações",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('nenhuma retroativa', () => pm.expect(d.totalElements).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Pedidos pendentes existentes continuam visíveis",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('40 pendentes', () => pm.expect(d.totalElements).to.eql(40));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/requests?state=PENDING&size=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requests"
+              ],
+              "query": [
+                {
+                  "key": "state",
+                  "value": "PENDING"
+                },
+                {
+                  "key": "size",
+                  "value": "1"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Atribuições (AT01)",
+      "item": [
+        {
+          "name": "Training: obrigatória em lote com prazo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json();",
+                  "pm.test('3 criadas, datadas', () => { pm.expect(d.created.length).to.eql(3); d.created.forEach(a => pm.expect(a.targetDate).to.eql('2027-01-31')); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"courseId\":\"C00200\",\"type\":\"MANDATORY\",\"targetDate\":\"2027-01-31\",\"employeeIds\":[279,2301,2216]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Sem prazo → 422",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                  "const d = pm.response.json();",
+                  "pm.test('TARGET_DATE_REQUIRED', () => pm.expect(d.code).to.eql('TARGET_DATE_REQUIRED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"courseId\":\"C00201\",\"type\":\"MANDATORY\",\"employeeIds\":[279]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Manager recomenda ao subordinado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json();",
+                  "pm.collectionVariables.set('recId', d.created[0].assignmentId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"courseId\":\"C00202\",\"type\":\"RECOMMENDATION\",\"employeeIds\":[279]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Manager atribui obrigatória ao subordinado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"courseId\":\"C00203\",\"type\":\"MANDATORY\",\"targetDate\":\"2027-02-01\",\"employeeIds\":[279]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Manager fora da equipa → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"courseId\":\"C00203\",\"type\":\"MANDATORY\",\"targetDate\":\"2027-02-01\",\"employeeIds\":[30]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Employee aceita uma recomendação",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('aceite', () => pm.expect(d.acceptedAt).to.be.a('string'));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('recId')) { throw new Error('A variável {{recId}} está vazia: corra primeiro o pedido \"Manager recomenda ao subordinado\" (a pasta deve correr em ordem).'); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/{{recId}}/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "{{recId}}",
+                "accept"
+              ]
+            },
+            "description": "Depende de: {{recId}} (definida por \"Manager recomenda ao subordinado\")."
+          }
+        },
+        {
+          "name": "Employee inscreve-se num curso gratuito",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json();",
+                  "pm.test('voluntária', () => pm.expect(d.type).to.eql('VOLUNTARY'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/voluntary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "voluntary"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"courseId\":\"C00204\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Histórico visível do employee",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('obrigatórias, recomendação e voluntária', () => { const t = d.map(a => a.type); pm.expect(t).to.include.members(['MANDATORY','RECOMMENDATION','VOLUNTARY']); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Recomendação e voluntária não são obrigações",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('só as obrigatórias', () => { const c = d.obligations.map(o => o.courseId); pm.expect(c).to.include.members(['C00200','C00203']); pm.expect(c).to.not.include.members(['C00202','C00204']); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/compliance/employees/279",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "compliance",
+                "employees",
+                "279"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Notificações e lembretes (AT06)",
+      "item": [
+        {
+          "name": "Employee recebeu atribuição e recomendação",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('tipos', () => { const t = d.items.map(n => n.type); pm.expect(t).to.include.members(['MANDATORY_ASSIGNMENT','RECOMMENDATION']); });",
+                  "pm.collectionVariables.set('notifId', d.items[0].notificationId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Marcar como lida",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('lida', () => pm.expect(d.readAt).to.be.a('string'));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('notifId')) {",
+                  "  // fallback: vai buscar a notificação mais recente do employee",
+                  "  pm.sendRequest({url: pm.environment.get('baseUrl') + '/api/notifications', method: 'GET',",
+                  "    header: {'X-Session-Email': pm.environment.get('employeeEmail'), 'X-Session-Role': 'EMPLOYEE'}}, (err, res) => {",
+                  "    const items = res && res.json().items;",
+                  "    if (items && items.length) { pm.collectionVariables.set('notifId', items[0].notificationId); }",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/{{notifId}}/read",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "{{notifId}}",
+                "read"
+              ]
+            },
+            "description": "Depende de: {{notifId}} (definida por \"Employee recebeu atribuição e recomendação\")."
+          }
+        },
+        {
+          "name": "Outro colaborador não lê a minha → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('notifId')) {",
+                  "  // fallback: vai buscar a notificação mais recente do employee",
+                  "  pm.sendRequest({url: pm.environment.get('baseUrl') + '/api/notifications', method: 'GET',",
+                  "    header: {'X-Session-Email': pm.environment.get('employeeEmail'), 'X-Session-Role': 'EMPLOYEE'}}, (err, res) => {",
+                  "    const items = res && res.json().items;",
+                  "    if (items && items.length) { pm.collectionVariables.set('notifId', items[0].notificationId); }",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/{{notifId}}/read",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "{{notifId}}",
+                "read"
+              ]
+            },
+            "description": "Depende de: {{notifId}} (definida por \"Employee recebeu atribuição e recomendação\")."
+          }
+        },
+        {
+          "name": "Manager lembra o subordinado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('criado', () => pm.expect(d.created).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/reminders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "reminders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"employeeId\":279,\"courseId\":\"C00200\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Lembrete repetido no mesmo dia não duplica",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('não duplicado', () => pm.expect(d.created).to.eql(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/reminders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "reminders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"employeeId\":279,\"courseId\":\"C00200\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Lembrete a quem não é subordinado → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/reminders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "reminders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"employeeId\":30}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Bilhete de uso único para o WebSocket",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('bilhete de 30 s e caminho do WebSocket', () => { pm.expect(d.ticket).to.be.a('string').with.length.above(20); pm.expect(d.expiresInSeconds).to.eql(30); pm.expect(d.path).to.eql('/api/ws/notifications'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/ws-ticket",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "ws-ticket"
+              ]
+            },
+            "description": "O WebSocket em si não se testa no Postman Collection Runner: use o bilhete em ws://<host>/api/ws/notifications?ticket=<bilhete> (o Postman tem pedidos WebSocket na interface)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Pedidos e aprovações (AT09)",
+      "item": [
+        {
+          "name": "Employee submete pedido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json();",
+                  "pm.test('pendente, Manager→Training', () => { pm.expect(d.state).to.eql('PENDING'); pm.expect(d.stages).to.eql(['MANAGER','TRAINING']); });",
+                  "pm.collectionVariables.set('reqId', d.requestId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requests"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"courseId\":\"C00205\",\"justification\":\"Postman\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Training antes do Manager → 422",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                  "const d = pm.response.json();",
+                  "pm.test('STAGE_NOT_CURRENT', () => pm.expect(d.code).to.eql('STAGE_NOT_CURRENT'));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('reqId')) { throw new Error('A variável {{reqId}} está vazia: corra primeiro o pedido \"Employee submete pedido\" (a pasta deve correr em ordem).'); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/requests/{{reqId}}/decisions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requests",
+                "{{reqId}}",
+                "decisions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"decision\":\"APPROVED\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Depende de: {{reqId}} (definida por \"Employee submete pedido\")."
+          }
+        },
+        {
+          "name": "Manager aprova",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('agora Training', () => pm.expect(d.currentStage).to.eql('TRAINING'));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('reqId')) { throw new Error('A variável {{reqId}} está vazia: corra primeiro o pedido \"Employee submete pedido\" (a pasta deve correr em ordem).'); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/requests/{{reqId}}/decisions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requests",
+                "{{reqId}}",
+                "decisions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"decision\":\"APPROVED\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Depende de: {{reqId}} (definida por \"Employee submete pedido\")."
+          }
+        },
+        {
+          "name": "Training aprova → Approved e atribuição ligada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('aprovado com atribuição', () => { pm.expect(d.state).to.eql('APPROVED'); pm.expect(d.resultingAssignmentId).to.be.a('string'); });"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('reqId')) { throw new Error('A variável {{reqId}} está vazia: corra primeiro o pedido \"Employee submete pedido\" (a pasta deve correr em ordem).'); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/requests/{{reqId}}/decisions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requests",
+                "{{reqId}}",
+                "decisions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"decision\":\"APPROVED\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Depende de: {{reqId}} (definida por \"Employee submete pedido\")."
+          }
+        },
+        {
+          "name": "Pedido fechado não aceita decisões → 422",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
+                  "const d = pm.response.json();",
+                  "pm.test('REQUEST_CLOSED', () => pm.expect(d.code).to.eql('REQUEST_CLOSED'));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('reqId')) { throw new Error('A variável {{reqId}} está vazia: corra primeiro o pedido \"Employee submete pedido\" (a pasta deve correr em ordem).'); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/requests/{{reqId}}/decisions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requests",
+                "{{reqId}}",
+                "decisions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"decision\":\"REJECTED\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Depende de: {{reqId}} (definida por \"Employee submete pedido\")."
+          }
+        },
+        {
+          "name": "Só a Training configura aprovadores",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/approvers/TRAINING",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "approvers",
+                "TRAINING"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"employeeIds\":[2301]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Aprovador de Manager não se configura",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/approvers/MANAGER",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "approvers",
+                "MANAGER"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"employeeIds\":[2301]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Aprovadores atuais",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('Training e Finance configurados', () => pm.expect(d.map(a => a.role)).to.include.members(['TRAINING','FINANCE']));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/approvers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "approvers"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Certificações (AT08)",
+      "item": [
+        {
+          "name": "Sem evidência → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/certifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "certifications"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"X\",\"obtainedDate\":\"2026-01-01\",\"roleRelevant\":true}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Registar certificação",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json();",
+                  "pm.test('pendente, sem obrigação', () => { pm.expect(d.validationState).to.eql('PENDING'); pm.expect(d.inForce).to.eql(false); });",
+                  "pm.collectionVariables.set('certId', d.certificationId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/certifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "certifications"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Cert Postman\",\"issuer\":\"ACME\",\"obtainedDate\":\"2026-01-01\",\"expirationDate\":\"2027-02-08\",\"roleRelevant\":true,\"evidenceReference\":\"doc://postman\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Employee não valida → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('certId')) { throw new Error('A variável {{certId}} está vazia: corra primeiro o pedido \"Registar certificação\" (a pasta deve correr em ordem).'); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/certifications/{{certId}}/validation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "certifications",
+                "{{certId}}",
+                "validation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"decision\":\"VALIDATED\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Depende de: {{certId}} (definida por \"Registar certificação\")."
+          }
+        },
+        {
+          "name": "Training valida",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('em vigor, expira dentro da janela de 60 dias (inclusive) → At Risk', () => { pm.expect(d.inForce).to.eql(true); pm.expect(d.compliance).to.eql('AT_RISK'); });"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('certId')) { throw new Error('A variável {{certId}} está vazia: corra primeiro o pedido \"Registar certificação\" (a pasta deve correr em ordem).'); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/certifications/{{certId}}/validation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "certifications",
+                "{{certId}}",
+                "validation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"decision\":\"VALIDATED\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Depende de: {{certId}} (definida por \"Registar certificação\")."
+          }
+        },
+        {
+          "name": "Renovação ligada à anterior",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json();",
+                  "pm.collectionVariables.set('renewalId', d.certificationId);"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('certId')) { throw new Error('A variável {{certId}} está vazia: corra primeiro o pedido \"Registar certificação\" (a pasta deve correr em ordem).'); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/certifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "certifications"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Cert Postman v2\",\"obtainedDate\":\"2026-12-01\",\"expirationDate\":\"2029-01-01\",\"roleRelevant\":true,\"evidenceReference\":\"doc://v2\",\"replacesCertificationId\":\"{{certId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Depende de: {{certId}} (definida por \"Registar certificação\")."
+          }
+        },
+        {
+          "name": "Anterior continua a contar com a renovação pendente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('em vigor', () => pm.expect(d.status).to.eql('IN_FORCE'));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('certId')) { throw new Error('A variável {{certId}} está vazia: corra primeiro o pedido \"Registar certificação\" (a pasta deve correr em ordem).'); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/certifications/{{certId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "certifications",
+                "{{certId}}"
+              ]
+            },
+            "description": "Depende de: {{certId}} (definida por \"Registar certificação\")."
+          }
+        },
+        {
+          "name": "Training valida a renovação",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('Compliant com a nova expiração', () => { pm.expect(d.compliance).to.eql('COMPLIANT'); pm.expect(d.expirationDate).to.eql('2029-01-01'); });"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('renewalId')) { throw new Error('A variável {{renewalId}} está vazia: corra primeiro o pedido \"Renovação ligada à anterior\" (a pasta deve correr em ordem).'); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/certifications/{{renewalId}}/validation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "certifications",
+                "{{renewalId}}",
+                "validation"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"decision\":\"VALIDATED\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Depende de: {{renewalId}} (definida por \"Renovação ligada à anterior\")."
+          }
+        },
+        {
+          "name": "A anterior fica substituída (registo preservado)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('REPLACED pela renovação', () => { pm.expect(d.status).to.eql('REPLACED'); pm.expect(d.replacedBy).to.eql(pm.collectionVariables.get('renewalId')); });"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('certId')) { throw new Error('A variável {{certId}} está vazia: corra primeiro o pedido \"Registar certificação\" (a pasta deve correr em ordem).'); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/certifications/{{certId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "certifications",
+                "{{certId}}"
+              ]
+            },
+            "description": "Depende de: {{certId}} (definida por \"Registar certificação\")."
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Learning paths (AT17)",
+      "item": [
+        {
+          "name": "Definição do percurso",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('5 módulos obrigatórios, sem erros', () => { pm.expect(d[0].mandatoryModules).to.eql(5); pm.expect(d[0].validationErrors).to.eql([]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/learning-paths",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "learning-paths"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Progresso de uma pessoa (módulos concluídos ÷ obrigatórios)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('percentagem coerente', () => { const p = d[0]; pm.expect(p.percent).to.eql(100 * p.mandatoryCompleted / p.mandatoryTotal); });",
+                  "pm.test('conclusões com evidência', () => d[0].modules.filter(m => m.status === 'COMPLETED').forEach(m => pm.expect(m.evidence.length).to.be.above(0)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/learning-paths/employees/30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "learning-paths",
+                "employees",
+                "30"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Manager vê só a equipa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/learning-paths/LP001/assignments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "learning-paths",
+                "LP001",
+                "assignments"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Employee não vê o percurso de outro → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/learning-paths/employees/30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "learning-paths",
+                "employees",
+                "30"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "recId",
+      "value": "",
+      "description": "Preenchida em tempo de execução pelo pedido \"Manager recomenda ao subordinado\". Corra a pasta em ordem (ou esse pedido antes)."
+    },
+    {
+      "key": "notifId",
+      "value": "",
+      "description": "Preenchida em tempo de execução pelo pedido \"Employee recebeu atribuição e recomendação\". Corra a pasta em ordem (ou esse pedido antes)."
+    },
+    {
+      "key": "reqId",
+      "value": "",
+      "description": "Preenchida em tempo de execução pelo pedido \"Employee submete pedido\". Corra a pasta em ordem (ou esse pedido antes)."
+    },
+    {
+      "key": "certId",
+      "value": "",
+      "description": "Preenchida em tempo de execução pelo pedido \"Registar certificação\". Corra a pasta em ordem (ou esse pedido antes)."
+    },
+    {
+      "key": "renewalId",
+      "value": "",
+      "description": "Preenchida em tempo de execução pelo pedido \"Renovação ligada à anterior\". Corra a pasta em ordem (ou esse pedido antes)."
+    }
+  ]
+}

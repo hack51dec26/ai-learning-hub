@@ -6,6 +6,20 @@ import { prompts } from '../data/prompts'
 
 export function Assistant({ initial, scope, onClose }: { initial?: string; scope?: ScopeFilter; onClose: () => void }) {
   const { api, session } = useApp()
+  return <AssistantChat initial={initial} onClose={onClose} suggestions={prompts[session.role]}
+    description={api.demo ? 'Experimente as perguntas sugeridas com os dados de demonstração.' : 'Consulte os dados disponíveis para a sua sessão.'}
+    onAsk={(question, signal) => api.ask(session, question, scope, signal)} />
+}
+
+interface AssistantChatProps {
+  initial?: string
+  description: string
+  suggestions: string[]
+  onAsk: (question: string, signal: AbortSignal) => Promise<string>
+  onClose: () => void
+}
+
+export function AssistantChat({ initial, description, suggestions, onAsk, onClose }: AssistantChatProps) {
   const [input, setInput] = useState('')
   const [messages, setMessages] = useState<{ question: string; answer?: string }[]>([])
   const [pending, setPending] = useState(false)
@@ -20,7 +34,7 @@ export function Assistant({ initial, scope, onClose }: { initial?: string; scope
     setPending(true)
     setMessages(previous => [...previous, { question }])
     let answer: string
-    try { answer = await api.ask(session, question, scope, controller.signal) }
+    try { answer = await onAsk(question, controller.signal) }
     catch (error) { answer = error instanceof Error ? error.message : 'Ocorreu um erro ao consultar o assistente.' }
     if (!controller.signal.aborted) {
       setMessages(previous => previous.map((entry, index) => index === previous.length - 1 ? { ...entry, answer } : entry))
@@ -37,8 +51,8 @@ export function Assistant({ initial, scope, onClose }: { initial?: string; scope
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [messages])
 
   return <Overlay title="Assistente KLX" onClose={onClose} drawer>
-    <p className="muted">{api.demo ? 'Experimente as perguntas sugeridas com os dados de demonstração.' : 'Consulte formações, prazos e indicadores disponíveis para a sua sessão.'}</p>
-    <div className="assistant-suggestions">{prompts[session.role].map(prompt =>
+    <p className="muted">{description}</p>
+    <div className="assistant-suggestions">{suggestions.map(prompt =>
       <button key={prompt} className="btn" disabled={pending} onClick={() => void ask(prompt)}>{prompt}<Icon name="arrow" size={15} /></button>)}</div>
     <div className="chat" aria-live="polite">{messages.map((entry, index) =>
       <div className="chat-turn" key={index}><p className="chat-question">{entry.question}</p><p className="chat-answer">{entry.answer ?? 'A consultar…'}</p></div>)}

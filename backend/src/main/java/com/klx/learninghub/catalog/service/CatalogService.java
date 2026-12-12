@@ -1,0 +1,288 @@
+package com.klx.learninghub.catalog.service;
+
+import com.klx.learninghub.catalog.domain.Course;
+import com.klx.learninghub.catalog.repository.CourseRepository;
+import com.klx.learninghub.core.error.ApiException;
+import com.klx.learninghub.core.security.CurrentSession;
+import com.klx.learninghub.core.security.Session;
+import com.klx.learninghub.core.service.AuditService;
+import com.klx.learninghub.shared.domain.Provider;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.criteria.Predicate;
+import java.math.BigDecimal;
+import java.net.URI;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Catálogo de formações (AT10). Cria-se, edita-se, pesquisa-se e desativa-se, nunca se apaga: o histórico fica visível.
+ * Um curso ativo exige fornecedor e URL. Desativar bloqueia NOVAS inscrições e atribuições (via {@link #requireActive}),
+ * mas não toca em nada que já exista: as obrigações pendentes mantêm prazos, impacto na conformidade e histórico.
+ */
+@Service
+@RequiredArgsConstructor
+public class CatalogService {
+
+    /** Campos editáveis de um curso. {@code provider}/{@code providerContentId} só contam na criação. */
+    public record CourseInput(Provider provider, String providerContentId, String title, String description,
+                              String category, BigDecimal durationHours, BigDecimal costEur, String externalUrl) {
+    }
+
+    public record SearchCriteria(String q, Provider provider, String category, Boolean active) {
+    }
+
+    private static final int MAX_PAGE_SIZE = 100;
+    private static final long COURSE_ID_LOCK = 7001L;
+
+    private final CourseRepository courses;
+    private final com.klx.learninghub.catalog.repository.PiforCourseMappingRepository piforMappings;
+    private final AuditService audit;
+    private final CurrentSession currentSession;
+    private final EntityManager em;
+
+    @Transactional(readOnly = true)
+    public Page<Course> search(SearchCriteria c, int page, int size) {
+        var pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
+                Sort.by("title").ascending().and(Sort.by("courseId")));
+        return courses.findAll((root, query, cb) -> {
+            List<Predicate> p = new ArrayList<>();
+            if (c.q() != null && !c.q().isBlank()) {
+                String like = "%" + c.q().trim().toLowerCase(Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+                p.add(cb.or(cb.like(cb.lower(root.get("title")), like, '\\'),
+                        cb.like(cb.lower(cb.coalesce(root.<String>get("description"), "")), like, '\\'),
+                        cb.like(cb.lower(cb.coalesce(root.<String>get("category"), "")), like, '\\'),
+                        cb.like(cb.lower(root.get("providerContentId")), like, '\\')));
+            }
+            if (c.provider() != null) {
+                p.add(cb.equal(root.get("provider"), c.provider()));
+            }
+            if (c.category() != null && !c.category().isBlank()) {
+                p.add(cb.equal(cb.lower(root.get("category")), c.category().trim().toLowerCase(Locale.ROOT)));
+            }
+            if (c.active() != null) {
+                p.add(cb.equal(root.get("active"), c.active()));
+            }
+            return cb.and(p.toArray(Predicate[]::new));
+        }, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Course get(String courseId) {
+        return courses.findById(courseId).orElseThrow(() -> new ApiException.NotFound("Curso inexistente: " + courseId));
+    }
+
+    @Transactional(readOnly = true)
+    public List<String> categories() {
+        return courses.findDistinctCategories();
+    }
+
+    /** Mapa providerContentId → courseId de um fornecedor (para as importações). */
+    @Transactional(readOnly = true)
+    public Map<String, String> courseIdsByContentId(Provider provider) {
+        Map<String, String> map = new HashMap<>();
+        courses.findContentIds(provider).forEach(r -> map.put((String) r[0], (String) r[1]));
+        return map;
+    }
+
+    public record PiforMapping(String piforCode, String courseId, int initialDeadlineDays) {
+    }
+
+    public record CourseFact(String courseId, String title, java.math.BigDecimal durationHours, java.math.BigDecimal costEur, boolean active) {
+    }
+
+    /** Mapeamento código PIFOR → curso e prazo inicial (sintético, FD 3.9). */
+    @Transactional(readOnly = true)
+    public Map<String, PiforMapping> piforMappings() {
+        Map<String, PiforMapping> map = new HashMap<>();
+        piforMappings.findAll().forEach(m -> map.put(m.getPiforCode(), new PiforMapping(m.getPiforCode(), m.getCourse().getCourseId(), m.getInitialDeadlineDays())));
+        return map;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, CourseFact> courseFacts() {
+        Map<String, CourseFact> map = new HashMap<>();
+        courses.findAll().forEach(c -> map.put(c.getCourseId(), new CourseFact(c.getCourseId(), c.getTitle(), c.getDurationHours(), c.getCostEur(), c.isActive())));
+        return map;
+    }
+
+    /** Guarda de novas inscrições/atribuições (Fases 4-5): um curso desativado não aceita novas. */
+    @Transactional(readOnly = true)
+    public Course requireActive(String courseId) {
+        Course c = get(courseId);
+        if (!c.isActive()) {
+            throw new ApiException.BusinessRule("COURSE_INACTIVE",
+                    "O curso '" + c.getTitle() + "' está desativado: não aceita novas inscrições nem atribuições.");
+        }
+        return c;
+    }
+
+    /** Como {@link #requireActive} mas devolve um facto simples, para os outros módulos. */
+    @Transactional(readOnly = true)
+    public CourseFact requireActiveFact(String courseId) {
+        Course c = requireActive(courseId);
+        return new CourseFact(c.getCourseId(), c.getTitle(), c.getDurationHours(), c.getCostEur(), c.isActive());
+    }
+
+    @Transactional
+    public Course create(CourseInput in) {
+        List<String> errors = validate(in, true, true);
+        if (in.provider() == null) {
+            errors.add("provider: obrigatório");
+        }
+        failIfAny(errors);
+        em.createNativeQuery("select pg_advisory_xact_lock(" + COURSE_ID_LOCK + ")").getSingleResult();   // ids sequenciais sem corrida
+        int next = ((Number) em.createNativeQuery(
+                "select coalesce(max(cast(substring(course_id from 2) as integer)), 0) + 1 from course where course_id ~ '^C[0-9]+$'")
+                .getSingleResult()).intValue();
+        Course c = new Course();
+        c.setCourseId("C%05d".formatted(next));
+        c.setProvider(in.provider());
+        c.setProviderContentId(blankToNull(in.providerContentId()) != null ? in.providerContentId().trim() : "LOCAL-" + c.getCourseId());
+        if (courses.findByProviderAndProviderContentId(c.getProvider(), c.getProviderContentId()).isPresent()) {
+            throw new ApiException.BusinessRule("COURSE_DUPLICATE",
+                    "Já existe um curso de " + c.getProvider() + " com o conteúdo '" + c.getProviderContentId() + "'.");
+        }
+        apply(c, in);
+        c.setActive(true);
+        c.setUrlProvenance("Entered by Training in the application");
+        c = courses.save(c);
+        audit.record("COURSE_CREATED", "course", c.getCourseId(), null, snapshot(c), null);
+        return c;
+    }
+
+    @Transactional
+    public Course update(String courseId, CourseInput in) {
+        Course c = get(courseId);
+        failIfAny(validate(in, c.isActive(), false));
+        Map<String, Object> before = snapshot(c);
+        apply(c, in);
+        Map<String, Object> after = snapshot(c);
+        if (!Objects.equals(before, after)) {
+            c = courses.save(c);
+            audit.record("COURSE_UPDATED", "course", courseId, diff(before, after, true), diff(before, after, false), null);
+        }
+        return c;
+    }
+
+    /** Desativa (idempotente). Não toca em atribuições, pedidos nem atividade existentes. */
+    @Transactional
+    public Course deactivate(String courseId) {
+        Course c = get(courseId);
+        if (c.isActive()) {
+            c.setActive(false);
+            c.setDeactivatedAt(Instant.now());
+            c.setDeactivatedBy(currentSession.get().map(Session::employeeId).orElse(null));
+            c = courses.save(c);
+            audit.record("COURSE_DEACTIVATED", "course", courseId, Map.of("active", true), Map.of("active", false), null);
+        }
+        return c;
+    }
+
+    @Transactional
+    public Course reactivate(String courseId) {
+        Course c = get(courseId);
+        if (!c.isActive()) {
+            if (blankToNull(c.getExternalUrl()) == null) {
+                throw new ApiException.BusinessRule("COURSE_URL_REQUIRED", "Um curso ativo exige URL externo.");
+            }
+            c.setActive(true);
+            c.setDeactivatedAt(null);
+            c.setDeactivatedBy(null);
+            c = courses.save(c);
+            audit.record("COURSE_REACTIVATED", "course", courseId, Map.of("active", false), Map.of("active", true), null);
+        }
+        return c;
+    }
+
+    // ---- validação e auxiliares ----
+
+    private static List<String> validate(CourseInput in, boolean requireUrl, boolean creating) {
+        List<String> errors = new ArrayList<>();
+        if (blankToNull(in.title()) == null) {
+            errors.add("title: obrigatório");
+        } else if (in.title().trim().length() > 300) {
+            errors.add("title: no máximo 300 caracteres");
+        }
+        if (in.durationHours() != null && in.durationHours().signum() < 0) {
+            errors.add("durationHours: não pode ser negativa");
+        }
+        if (in.costEur() != null && in.costEur().signum() < 0) {
+            errors.add("costEur: não pode ser negativo");
+        }
+        String url = blankToNull(in.externalUrl());
+        if (url == null) {
+            if (requireUrl) {
+                errors.add("externalUrl: obrigatório para cursos ativos");
+            }
+        } else if (!isHttpUrl(url)) {
+            errors.add("externalUrl: tem de ser um URL http(s) válido");
+        }
+        return errors;
+    }
+
+    private static void failIfAny(List<String> errors) {
+        if (!errors.isEmpty()) {
+            throw new ApiException.BadRequest("VALIDATION_ERROR", String.join("; ", errors));
+        }
+    }
+
+    private static boolean isHttpUrl(String s) {
+        try {
+            URI u = URI.create(s);
+            return u.getHost() != null && ("http".equalsIgnoreCase(u.getScheme()) || "https".equalsIgnoreCase(u.getScheme()));
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    private static void apply(Course c, CourseInput in) {
+        c.setTitle(in.title().trim());
+        c.setDescription(blankToNull(in.description()));
+        c.setCategory(blankToNull(in.category()));
+        c.setDurationHours(in.durationHours());
+        c.setCostEur(in.costEur() == null ? BigDecimal.ZERO : in.costEur());
+        String url = blankToNull(in.externalUrl());
+        if (!Objects.equals(url, c.getExternalUrl())) {
+            c.setUrlProvenance("Edited by Training in the application");
+        }
+        c.setExternalUrl(url);
+    }
+
+    private static Map<String, Object> snapshot(Course c) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("title", c.getTitle());
+        m.put("description", c.getDescription());
+        m.put("category", c.getCategory());
+        m.put("durationHours", c.getDurationHours() == null ? null : c.getDurationHours().stripTrailingZeros().toPlainString());
+        m.put("costEur", c.getCostEur() == null ? null : c.getCostEur().setScale(2, java.math.RoundingMode.HALF_UP).toPlainString());
+        m.put("externalUrl", c.getExternalUrl());
+        m.put("provider", c.getProvider().name());
+        return m;
+    }
+
+    private static Map<String, Object> diff(Map<String, Object> before, Map<String, Object> after, boolean old) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        after.forEach((k, v) -> {
+            if (!Objects.equals(before.get(k), v)) {
+                out.put(k, old ? before.get(k) : v);
+            }
+        });
+        return out;
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
+    }
+}

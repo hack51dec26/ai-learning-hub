@@ -1,0 +1,1137 @@
+{
+  "info": {
+    "_postman_id": "f245158c-4464-40ed-ae62-f3817c88e245",
+    "name": "KLX Learning Hub – Fase 7",
+    "description": "Painéis de pessoas (AT07), KPIs executivos (AT13) e auditoria/rastreio/exportações (AT14).\nCorrer em ordem sobre a baseline recém-restaurada. Altera dados (lembrete, sincronização IFCAM, exportações auditadas): depois `scripts/baseline.sh restore`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. KPIs executivos (AT13)",
+      "item": [
+        {
+          "name": "Training: os 10 KPIs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('indicadores presentes', () => { ['trainingRequests','approvedRequests','implementedTrainings','implementationRate','trainingStatus','totalTrainingHours','averageTrainingHours','distinctCourses','individualParticipations','compliance'].forEach(k => pm.expect(d).to.have.property(k)); });",
+                  "pm.test('taxa de implementação = implementados / aprovados', () => { pm.expect(d.implementationRate.numerator).to.eql(d.implementedTrainings); pm.expect(d.implementationRate.denominator).to.eql(d.approvedRequests); });",
+                  "pm.test('média inclui toda a população ativa', () => pm.expect(d.averageTrainingHours.employees).to.eql(d.activePeople));",
+                  "pm.test('cobertura rotulada, sem tendências', () => { pm.expect(d.coverage.length).to.be.above(0); d.coverage.forEach(c => pm.expect(c.note).to.be.a('string')); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/kpis",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "kpis"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Filtro interno + externo = empresa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('só internos', () => pm.expect(d.activePeople).to.be.below(1246));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/kpis?internal=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "kpis"
+              ],
+              "query": [
+                {
+                  "key": "internal",
+                  "value": "true"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Intervalo anterior às atividades: zero",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('sem atividade no intervalo', () => { pm.expect(d.totalTrainingHours.total).to.eql(0); pm.expect(d.individualParticipations).to.eql(0); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/kpis?from=2026-01-01&to=2026-10-31",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "kpis"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-01-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-10-31"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Filtro sem ninguém: N/A (não zero)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('média N/A', () => { pm.expect(d.averageTrainingHours.value).to.eql(null); pm.expect(d.averageTrainingHours.display).to.eql('N/A'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/kpis?businessUnit=NAO_EXISTE",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "kpis"
+              ],
+              "query": [
+                {
+                  "key": "businessUnit",
+                  "value": "NAO_EXISTE"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Manager: só a equipa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('escopo equipa', () => { pm.expect(d.scope).to.eql('TEAM'); pm.expect(d.activePeople).to.be.below(100); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/kpis",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "kpis"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Manager: pessoa que não é subordinada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/kpis?employeeId=30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "kpis"
+              ],
+              "query": [
+                {
+                  "key": "employeeId",
+                  "value": "30"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Employee não tem KPIs executivos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/kpis",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "kpis"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Rastreio: implementationRate",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('numerador e denominador rastreados', () => { pm.expect(d.numerator).to.be.above(0); pm.expect(d.denominator).to.be.at.least(d.numerator); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/kpis/trace?kpi=implementationRate&size=500",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "kpis",
+                "trace"
+              ],
+              "query": [
+                {
+                  "key": "kpi",
+                  "value": "implementationRate"
+                },
+                {
+                  "key": "size",
+                  "value": "500"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Rastreio: KPI inexistente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/kpis/trace?kpi=inventado",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "kpis",
+                "trace"
+              ],
+              "query": [
+                {
+                  "key": "kpi",
+                  "value": "inventado"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Painéis de pessoas (AT07)",
+      "item": [
+        {
+          "name": "Employee: o próprio painel",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('secções do FD', () => ['compliance','obligations','recommendations','certifications','platformAccess','history','requests'].forEach(k => pm.expect(d).to.have.property(k)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dashboard",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Employee: painel de outro → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/employees/2301",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dashboard",
+                "employees",
+                "2301"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Manager: painel da equipa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('78 subordinados e ação de lembrete', () => { pm.expect(d.team.directReports).to.eql(78); pm.expect(d.reminderAction).to.include('/api/assignments/reminders'); });",
+                  "pm.test('prazos em atraso e a vencer', () => { pm.expect(d.deadlines.overdue).to.be.an('array'); pm.expect(d.deadlines.upcoming).to.be.an('array'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/team",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dashboard",
+                "team"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Manager: drill-down de um não-subordinado → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/employees/30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dashboard",
+                "employees",
+                "30"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Manager: lembrete a subordinado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('lembrete criado', () => pm.expect(pm.response.json().created).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/assignments/reminders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "assignments",
+                "reminders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"employeeId\":279,\"courseId\":\"C00200\"}"
+            }
+          }
+        },
+        {
+          "name": "Training: empresa reconcilia com as BU",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('soma das BU = empresa', () => { pm.expect(d.reconciled).to.eql(true); d.reconciliation.forEach(r => pm.expect(r.ok).to.eql(true)); });",
+                  "pm.test('internos + externos = empresa', () => pm.expect(d.internal.activePeople + d.external.activePeople).to.eql(d.company.activePeople));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/company",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dashboard",
+                "company"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Manager não vê a empresa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/company",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dashboard",
+                "company"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Auditoria, rastreio e exportações (AT14)",
+      "item": [
+        {
+          "name": "Sincronizar IFCAM (para o rastreio)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/ifcam/sync",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ifcam",
+                "sync"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Rastreio de campo IFCAM: M004 BU",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('anterior → RH → movimento → exportado', () => { pm.expect(d.previousValue).to.eql('KLx_LCL'); pm.expect(d.exportedValue).to.eql('KLx_CACIB'); pm.expect(d.hrSource.primary_bu).to.eql('CACIB'); pm.expect(d.movements.map(m => m.movementId)).to.include('M004'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/ifcam/trace?externalId=I9000021&field=Structures.Structure.ExternalId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ifcam",
+                "trace"
+              ],
+              "query": [
+                {
+                  "key": "externalId",
+                  "value": "I9000021"
+                },
+                {
+                  "key": "field",
+                  "value": "Structures.Structure.ExternalId"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Notificações no trilho",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('lembrete gerou evento auditado', () => { pm.expect(d.totalElements).to.be.above(0); pm.expect(d.items[0].details).to.have.property('recipientEmployeeId'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/audit?action=NOTIFICATION_CREATED",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "audit"
+              ],
+              "query": [
+                {
+                  "key": "action",
+                  "value": "NOTIFICATION_CREATED"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Trilho por ator e período",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('só ações do ator', () => { pm.expect(d.items.length).to.be.above(0); d.items.forEach(i => pm.expect(i.actorEmployeeId).to.eql(1875)); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/audit?actorEmployeeId=1875&from=2026-01-01&to=2099-01-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "audit"
+              ],
+              "query": [
+                {
+                  "key": "actorEmployeeId",
+                  "value": "1875"
+                },
+                {
+                  "key": "from",
+                  "value": "2026-01-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2099-01-01"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Manager: o próprio histórico",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('lembrete auditado', () => pm.expect(pm.response.json().totalElements).to.eql(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/audit/me?action=REMINDER_SENT",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "audit",
+                "me"
+              ],
+              "query": [
+                {
+                  "key": "action",
+                  "value": "REMINDER_SENT"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Manager não vê o trilho geral",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/audit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "audit"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Exportação de conformidade (Training)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const t = pm.response.text().replace(/^\\uFEFF/, '');",
+                  "pm.test('cabeçalho e sem dados pessoais', () => { pm.expect(t.split('\\r\\n')[0]).to.eql('EmployeeId,BusinessUnit,Population,Status,Obligations,Compliant,AtRisk,NonCompliant,NextDeadline'); pm.expect(t).to.not.include('@'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/exports/compliance.csv",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "exports",
+                "compliance.csv"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Exportação de conformidade (Manager: só equipa)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const rows = pm.response.text().split('\\r\\n').filter(x => x).length - 1;",
+                  "pm.test('só subordinados diretos', () => pm.expect(rows).to.be.below(79));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{managerEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "MANAGER"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/exports/compliance.csv",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "exports",
+                "compliance.csv"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Exportação de aprendizagem (Employee: só a própria)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const t = pm.response.text();",
+                  "pm.test('sem emails', () => pm.expect(t).to.not.include('@'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{employeeEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "EMPLOYEE"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/exports/learning.csv",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "exports",
+                "learning.csv"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Exportações ficam auditadas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json();",
+                  "pm.test('3 exportações com escopo', () => { pm.expect(d.totalElements).to.eql(3); pm.expect(d.items.map(i => i.details.scopeRole)).to.include.members(['TRAINING','MANAGER','EMPLOYEE']); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Email",
+                "value": "{{trainingEmail}}"
+              },
+              {
+                "key": "X-Session-Role",
+                "value": "TRAINING"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/audit?action=EXPORT_GENERATED",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "audit"
+              ],
+              "query": [
+                {
+                  "key": "action",
+                  "value": "EXPORT_GENERATED"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

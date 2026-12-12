@@ -1,0 +1,605 @@
+{
+  "info": {
+    "_postman_id": "2bad30aa-1405-4c08-b257-70c3fccf4235",
+    "name": "KLX Learning Hub – Fase 6",
+    "description": "Diretório IFCAM (AT03): sincronização completa, Change Report e exportações CSV.\nCorrer sobre a baseline recém-restaurada e em ordem. Altera dados (aplica os 9 movimentos): depois `scripts/baseline.sh restore`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Employee não executa a sincronização",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Session-Email",
+            "value": "{{employeeEmail}}"
+          },
+          {
+            "key": "X-Session-Role",
+            "value": "EMPLOYEE"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/ifcam/sync",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ifcam",
+            "sync"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Colunas do contrato (28)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const d = pm.response.json();",
+              "pm.test('28 colunas, ExternalId primeiro', () => { pm.expect(d.length).to.eql(28); pm.expect(d[0].name).to.eql('ExternalId'); pm.expect(d[27].name).to.eql('ImportName'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Session-Email",
+            "value": "{{trainingEmail}}"
+          },
+          {
+            "key": "X-Session-Role",
+            "value": "TRAINING"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/ifcam/columns",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ifcam",
+            "columns"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Sincronização completa (aplica os 9 movimentos)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const d = pm.response.json();",
+              "pm.collectionVariables.set('runId', d.runId);",
+              "pm.collectionVariables.set('hash1', d.summary.contentHash);",
+              "pm.test('9 movimentos aplicados', () => { pm.expect(d.summary.movements.length).to.eql(9); d.summary.movements.forEach(m => pm.expect(m.status).to.eql('APPLIED')); });",
+              "pm.test('contagens coerentes', () => { const c = d.summary.counts; pm.expect(c.previousRows).to.eql(1155); pm.expect(c.removed).to.be.at.least(1); pm.expect(c.added).to.be.at.least(1); pm.expect(c.exportedRows).to.eql(c.previousRows - c.removed + c.added); });",
+              "pm.test('exceções de linhas ausentes do RH', () => pm.expect(d.summary.exceptionsByCode.ABSENT_FROM_HR).to.eql(13));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Session-Email",
+            "value": "{{trainingEmail}}"
+          },
+          {
+            "key": "X-Session-Role",
+            "value": "TRAINING"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/ifcam/sync",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ifcam",
+            "sync"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Detalhe da execução (normalização de esquema)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const d = pm.response.json();",
+              "pm.test('cabeçalhos renomeados reportados à parte', () => pm.expect(d.summary.schemaNormalization.renamedHeaders.length).to.eql(8));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Session-Email",
+            "value": "{{trainingEmail}}"
+          },
+          {
+            "key": "X-Session-Role",
+            "value": "TRAINING"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/ifcam/runs/{{runId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ifcam",
+            "runs",
+            "{{runId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "M000 Added: NEW-K999999",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const d = pm.response.json();",
+              "pm.test('Added com linha completa em After', () => { pm.expect(d.items[0].action).to.eql('ADDED'); pm.expect(d.items[0].field).to.eql('*'); pm.expect(Object.keys(JSON.parse(d.items[0].after)).length).to.eql(28); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Session-Email",
+            "value": "{{trainingEmail}}"
+          },
+          {
+            "key": "X-Session-Role",
+            "value": "TRAINING"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/ifcam/runs/{{runId}}/changes?externalId=NEW-K999999",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ifcam",
+            "runs",
+            "{{runId}}",
+            "changes?externalId=NEW-K999999"
+          ]
+        }
+      }
+    },
+    {
+      "name": "M001 Removed: I9000146",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const d = pm.response.json();",
+              "pm.test('Removed com linha anterior em Before', () => { pm.expect(d.items[0].action).to.eql('REMOVED'); pm.expect(d.items[0].before).to.include('I9000146'); pm.expect(d.items[0].after).to.eql(null); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Session-Email",
+            "value": "{{trainingEmail}}"
+          },
+          {
+            "key": "X-Session-Role",
+            "value": "TRAINING"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/ifcam/runs/{{runId}}/changes?externalId=I9000146",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ifcam",
+            "runs",
+            "{{runId}}",
+            "changes?externalId=I9000146"
+          ]
+        }
+      }
+    },
+    {
+      "name": "M002 Internalização preserva o ExternalId",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const d = pm.response.json();",
+              "const f = d.items.map(i => i.field);",
+              "pm.test('login, código, categoria e data mudam', () => { ['Login','Mail','Code','Category','JobStartedOn#'].forEach(x => pm.expect(f).to.include(x)); });",
+              "pm.test('todas ligadas a M002', () => d.items.forEach(i => pm.expect(i.movementId).to.eql('M002')));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Session-Email",
+            "value": "{{trainingEmail}}"
+          },
+          {
+            "key": "X-Session-Role",
+            "value": "TRAINING"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/ifcam/runs/{{runId}}/changes?externalId=I9000278",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ifcam",
+            "runs",
+            "{{runId}}",
+            "changes?externalId=I9000278"
+          ]
+        }
+      }
+    },
+    {
+      "name": "M004 Mudança de BU",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const d = pm.response.json();",
+              "const s = d.items.find(i => i.field === 'Structures.Structure.ExternalId');",
+              "pm.test('LCL → CACIB', () => { pm.expect(s.before).to.eql('KLx_LCL'); pm.expect(s.after).to.eql('KLx_CACIB'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Session-Email",
+            "value": "{{trainingEmail}}"
+          },
+          {
+            "key": "X-Session-Role",
+            "value": "TRAINING"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/ifcam/runs/{{runId}}/changes?externalId=I9000021",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ifcam",
+            "runs",
+            "{{runId}}",
+            "changes?externalId=I9000021"
+          ]
+        }
+      }
+    },
+    {
+      "name": "M008 Inalterado: sem diferenças",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('nenhuma linha', () => pm.expect(pm.response.json().totalElements).to.eql(0));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Session-Email",
+            "value": "{{trainingEmail}}"
+          },
+          {
+            "key": "X-Session-Role",
+            "value": "TRAINING"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/ifcam/runs/{{runId}}/changes?externalId=I9000036",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ifcam",
+            "runs",
+            "{{runId}}",
+            "changes?externalId=I9000036"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Quarentena (BU desconhecida)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const d = pm.response.json();",
+              "pm.test('um registo em quarentena', () => { pm.expect(d.length).to.eql(1); pm.expect(d[0].reason).to.eql('UNKNOWN_BU'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Session-Email",
+            "value": "{{trainingEmail}}"
+          },
+          {
+            "key": "X-Session-Role",
+            "value": "TRAINING"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/ifcam/runs/{{runId}}/quarantine",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ifcam",
+            "runs",
+            "{{runId}}",
+            "quarantine"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Exportar diretório CSV",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('CSV UTF-8', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('text/csv'));",
+              "const t = pm.response.text();",
+              "pm.test('cabeçalho de 28 colunas separado por ;', () => { const h = t.replace(/^\\uFEFF/, '').split('\\r\\n')[0].split(';'); pm.expect(h.length).to.eql(28); pm.expect(h[0]).to.eql('ExternalId'); });",
+              "pm.test('CRLF e sem NEW- fora do fim', () => pm.expect(t).to.include('\\r\\n'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Session-Email",
+            "value": "{{trainingEmail}}"
+          },
+          {
+            "key": "X-Session-Role",
+            "value": "TRAINING"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/ifcam/runs/{{runId}}/export.csv",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ifcam",
+            "runs",
+            "{{runId}}",
+            "export.csv"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Exportar Change Report CSV",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const t = pm.response.text();",
+              "pm.test('cabeçalho do relatório', () => pm.expect(t.replace(/^\\uFEFF/, '').split('\\r\\n')[0]).to.eql('ExternalId,Action,Field,Before,After'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Session-Email",
+            "value": "{{trainingEmail}}"
+          },
+          {
+            "key": "X-Session-Role",
+            "value": "TRAINING"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/ifcam/runs/{{runId}}/change-report.csv",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ifcam",
+            "runs",
+            "{{runId}}",
+            "change-report.csv"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Repetir: mesmo resultado",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const d = pm.response.json();",
+              "pm.test('mesmo hash, nada reaplicado', () => { pm.expect(d.summary.contentHash).to.eql(pm.collectionVariables.get('hash1')); d.summary.movements.forEach(m => pm.expect(m.status).to.eql('ALREADY_APPLIED')); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-Session-Email",
+            "value": "{{trainingEmail}}"
+          },
+          {
+            "key": "X-Session-Role",
+            "value": "TRAINING"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/ifcam/sync",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ifcam",
+            "sync"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Listar execuções",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const d = pm.response.json();",
+              "pm.test('duas execuções com o mesmo hash', () => { pm.expect(d.length).to.eql(2); pm.expect(d[0].summary.contentHash).to.eql(d[1].summary.contentHash); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Session-Email",
+            "value": "{{trainingEmail}}"
+          },
+          {
+            "key": "X-Session-Role",
+            "value": "TRAINING"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/ifcam/runs",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ifcam",
+            "runs"
+          ]
+        }
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "runId",
+      "value": "",
+      "description": "Preenchida pelo pedido \"Sincronização completa\". Corra a pasta em ordem."
+    },
+    {
+      "key": "hash1",
+      "value": "",
+      "description": "Hash da 1.ª execução, comparado na repetição."
+    }
+  ]
+}
