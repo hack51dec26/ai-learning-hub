@@ -43,8 +43,8 @@ services:
     build:
       context: ./frontend
       args:
-        # Embutido no build pelo Vite. Vazio = modo demo (sem chamar a API).
-        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
+        # Embutido no build pelo Vite. O Nginx encaminha /api para o Java.
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api}
     container_name: ai-learning-hub-web
     restart: unless-stopped
     depends_on:
