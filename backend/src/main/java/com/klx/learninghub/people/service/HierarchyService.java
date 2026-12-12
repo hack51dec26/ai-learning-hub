@@ -130,4 +130,21 @@ public class HierarchyService {
     public boolean isDirectReport(Long managerId, Long employeeId) {
         return managerId.equals(graph().managerOf().get(employeeId));
     }
+
+    /** Todos os subordinados, diretos e indiretos (recursivo), sem ciclos. Só a camada do assistente o usa, e só com {@code klx.assistant.manager-scope=subtree}. */
+    @Transactional(readOnly = true)
+    public Set<Long> descendantIds(Long managerId) {
+        java.util.Map<Long, List<Long>> children = new java.util.HashMap<>();
+        graph().managerOf().forEach((emp, mgr) -> children.computeIfAbsent(mgr, k -> new java.util.ArrayList<>()).add(emp));
+        Set<Long> out = new java.util.LinkedHashSet<>();
+        java.util.ArrayDeque<Long> queue = new java.util.ArrayDeque<>(List.of(managerId));
+        while (!queue.isEmpty()) {
+            for (Long child : children.getOrDefault(queue.poll(), List.of())) {
+                if (!child.equals(managerId) && out.add(child)) {
+                    queue.add(child);
+                }
+            }
+        }
+        return out;
+    }
 }

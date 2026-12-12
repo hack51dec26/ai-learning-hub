@@ -34,6 +34,11 @@ services:
       # Assistente de IA (opcional, desligado por defeito): modelo LOCAL no Ollama, sem chaves nem chamadas externas.
       # Ligar: KLX_AI_ENABLED=true no .env e `docker compose --profile ai up -d`.
       KLX_AI_ENABLED: ${KLX_AI_ENABLED:-false}
+      # ollama (local, por defeito) ou anthropic (Claude pela API: dados do escopo saem da máquina; chave só por variável de ambiente)
+      KLX_AI_PROVIDER: ${KLX_AI_PROVIDER:-ollama}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      KLX_AI_ANTHROPIC_MODEL: ${KLX_AI_ANTHROPIC_MODEL:-claude-haiku-5-5}
+      KLX_AI_ANTHROPIC_AGENT_MODEL: ${KLX_AI_ANTHROPIC_AGENT_MODEL:-claude-sonnet-5-5}
       KLX_AI_BASE_URL: ${KLX_AI_BASE_URL:-http://ollama:11434}
       KLX_AI_MODEL: ${KLX_AI_MODEL:-qwen2.5:7b-instruct}
       KLX_AI_TIMEOUT_SECONDS: ${KLX_AI_TIMEOUT_SECONDS:-120}
