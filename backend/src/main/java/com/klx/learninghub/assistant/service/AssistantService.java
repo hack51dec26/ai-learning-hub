@@ -92,6 +92,9 @@ public class AssistantService {
     private final Narrator narrator;
     private final AssistantGuidance guidance;
     private final IntentClassifier classifier;
+    private final AgentService agent;
+    private final AiModels models;
+    private final AssistantScope scopes;
 
     /** Estado de um pedido: avisos de conteúdo suspeito, fontes usadas e dados em falta. */
     private static final class Ctx {
@@ -132,7 +135,10 @@ public class AssistantService {
         }
         // 1) O que a pessoa quer, pelo SIGNIFICADO da pergunta (modelo local, sem dados). O modelo nunca decide permissões: só escolhe uma opção de uma
         //    lista fechada e diz se a pergunta é sobre outra pessoa. Sem modelo (ou com uma resposta inválida) recorre-se às palavras-chave, só como contingência.
-        var classified = classifier.classify(question);
+        // Com um modelo EXTERNO nada pessoal sai: nomes, e-mails e ids da pergunta viram aliases para o classificador, o narrador e o agente (mesmo mapa no pedido).
+        Pseudonyms ps = new Pseudonyms(models.external());
+        String modelQuestion = models.external() ? ps.mask(question, scopes.people(scopes.of(s))) : question;
+        var classified = classifier.classify(modelQuestion);
         // 2) Pessoas citadas: a política de acesso decide antes de qualquer leitura de dados. Um número solto só conta como pessoa se o modelo não o
         //    afastar (por exemplo "Office 365"); sem modelo conta sempre, porque na dúvida recusa-se.
         PersonRefs refs = personRefs(s, question, classified.isEmpty() || classified.get().otherPerson());
@@ -151,7 +157,9 @@ public class AssistantService {
                 chosen = Intent.PERSON_COMPLIANCE;   // só há um detalhe por pessoa: a conformidade
             }
             // A pergunta é sobre alguém que não se conseguiu identificar com segurança: nunca se responde com os dados de quem pergunta, nem se confirma nada.
-            if ((c.otherPerson() || chosen == Intent.PERSON_COMPLIANCE) && target == null) {
+            // «otherPerson» só protege as intenções PESSOAIS: as de equipa, BU, KPIs e o agente nunca leem outra pessoa fora do escopo (a ferramenta nega em código),
+            // e um modelo pequeno marca «subordinados diretos» como outra pessoa de forma instável.
+            if (((c.otherPerson() && isPersonal(chosen)) || chosen == Intent.PERSON_COMPLIANCE) && target == null) {
                 return refusal("NOT_AUTHORIZED_PERSON", "Não posso fornecer informação sobre colaboradores fora do seu escopo. "
                         + "Posso responder sobre si" + (s.role() == AppRole.EMPLOYEE ? "." : " e sobre os seus subordinados diretos."), s, ref, ctx.warnings, source);
             }
@@ -163,19 +171,27 @@ public class AssistantService {
         if (!IntentRouter.allowed(s.role(), requested)) {
             return refusal("OUT_OF_SCOPE", "Essa pergunta está fora do que o seu perfil (" + s.role() + ") pode consultar. " + help(s.role()), s, ref, ctx.warnings, source);
         }
+        // Pergunta aberta (o modelo diz OPEN) ou que nenhuma regra percebe: modo agente com ferramentas de leitura, se houver modelo. Nunca para perguntas objetivas.
+        if ((requested == Intent.OPEN || (requested == Intent.UNKNOWN && target == null)) && agent.enabled()) {
+            return openQuestion(s, question, ps, modelQuestion, ref, ctx, source);
+        }
+        if (requested == Intent.OPEN) {
+            requested = Intent.UNKNOWN;
+        }
         if (requested == Intent.UNKNOWN) {
             return new Answer("UNKNOWN", false, "Não percebi a pergunta. " + help(s.role()), Map.of(), List.of(), List.of(), scope(s), ref,
                     new Narrator.Explanation(null, narrator.enabled() ? "SKIPPED" : "DISABLED"), List.of(), List.of(), guidance.starters(s.role()), source);
         }
+        QuestionSlots slots = QuestionSlots.parse(question);   // quantos / liste N / só em atraso: por regras, validado, nunca pelo modelo
         Built b = switch (requested) {
-            case PENDING_MANDATORY, NEXT_DEADLINE, MY_COMPLIANCE -> own(s, s.employeeId(), requested, ctx, true);
-            case PERSON_COMPLIANCE -> own(s, target, Intent.MY_COMPLIANCE, ctx, false);
+            case PENDING_MANDATORY, NEXT_DEADLINE, MY_COMPLIANCE -> own(s, s.employeeId(), requested, ctx, true, slots);
+            case PERSON_COMPLIANCE -> own(s, target, Intent.MY_COMPLIANCE, ctx, false, QuestionSlots.NONE);
             case MY_RECOMMENDATIONS -> recommendations(s, ctx);
-            case TEAM_AT_RISK -> team(s, EmployeeStatus.AT_RISK, ctx);
-            case TEAM_NON_COMPLIANT -> team(s, EmployeeStatus.NON_COMPLIANT, ctx);
+            case TEAM_AT_RISK -> team(s, EmployeeStatus.AT_RISK, ctx, slots);
+            case TEAM_NON_COMPLIANT -> team(s, EmployeeStatus.NON_COMPLIANT, ctx, slots);
             case TEAM_COMPLIANCE -> teamCompliance(s, ctx);
             case BU_COMPLIANCE -> buCompliance(question, ctx);
-            case OVERDUE_TRAINING -> overdue(ctx);
+            case OVERDUE_TRAINING -> overdue(ctx, slots);
             case IFCAM_CHANGES -> ifcamChanges(ctx);
             case KPIS -> kpiSummary(s, ctx);
             case COURSE_SUGGESTION -> suggestions(s, question, ctx);
@@ -185,23 +201,49 @@ public class AssistantService {
         List<AssistantGuidance.Action> actions = guidance.actions(s, ctx.warnings);
         Map<String, Object> forModel = new LinkedHashMap<>(b.facts());
         forModel.put("prioritizedActions", actions.stream().map(AssistantGuidance.Action::toMap).toList());
-        Map<String, Object> modelFacts = cleanForModel(stripPersonal(forModel), ctx);
+        Map<String, Object> modelFacts = cleanForModel(stripPersonal(forModel, models.external()), ctx);
         modelFacts.put("dadosIndisponiveis", List.copyOf(ctx.unavailable));   // o modelo só pode dizer "indisponível" se o sistema o marcou
-        Narrator.Explanation explanation = narrator.explain(question, modelFacts);
+        Narrator.Explanation explanation = restore(narrator.explain(modelQuestion, modelFacts), ps);
         return new Answer(requested == Intent.MY_COMPLIANCE && target != null ? Intent.PERSON_COMPLIANCE.name() : requested.name(), false, b.text(), b.facts(),
                 ctx.unavailable, ctx.warnings, scope(s), ref, explanation, ctx.sources, actions, guidance.followUps(s.role(), requested, b.facts(), ctx.unavailable), source);
     }
 
+    private static boolean isPersonal(Intent i) {
+        return i == Intent.PENDING_MANDATORY || i == Intent.NEXT_DEADLINE || i == Intent.MY_COMPLIANCE || i == Intent.MY_RECOMMENDATIONS || i == Intent.COURSE_SUGGESTION
+                || i == Intent.PERSON_COMPLIANCE;
+    }
+
+    private Answer openQuestion(Session s, String question, Pseudonyms ps, String modelQuestion, LocalDate ref, Ctx ctx, String source) {
+        var r = agent.answer(s, question, ps, modelQuestion);
+        ctx.warnings.addAll(r.warnings());
+        if ("OK".equals(r.status())) {
+            ctx.warnings.add("Resposta gerada por IA a partir de consultas de leitura ao seu escopo; confira os factos consultados.");
+            return new Answer("OPEN_AGENT", false, r.text(), Map.of("consultas", r.data()), List.of(), ctx.warnings, scope(s), ref,
+                    new Narrator.Explanation(null, "AGENT"), r.tools(), List.of(), guidance.starters(s.role()), source);
+        }
+        boolean consulted = !r.tools().isEmpty() && !"UNAVAILABLE".equals(r.status());
+        if (!consulted) {
+            // o agente não chegou a consultar nada (ou não está de pé): é exatamente o "não percebi" de sempre
+            return new Answer("UNKNOWN", false, "Não percebi a pergunta. " + help(s.role()), Map.of(), List.of(), ctx.warnings, scope(s), ref,
+                    new Narrator.Explanation(null, "SKIPPED"), List.of(), List.of(), guidance.starters(s.role()), source);
+        }
+        return new Answer("OPEN_AGENT", false, "Consultei os seus dados mas não consegui validar uma resposta gerada automaticamente. Estes são os factos consultados.",
+                Map.of("consultas", r.data()), List.of(), ctx.warnings, scope(s), ref, new Narrator.Explanation(null, "AGENT_" + r.status()), r.tools(), List.of(),
+                guidance.starters(s.role()), source);
+    }
+
     // ================================================================ intenções
 
-    private Built own(Session s, Long employeeId, Intent intent, Ctx ctx, boolean self) {
+    private Built own(Session s, Long employeeId, Intent intent, Ctx ctx, boolean self, QuestionSlots sl) {
         var d = compliance.employee(s, employeeId);   // aplica EmployeeAccess: nunca devolve alguém fora do escopo
         ctx.sources.add(self ? "GET /api/compliance/me" : "GET /api/compliance/employees/{id}");
         String who = self ? "Você" : ctx.c(d.fullName(), "fullName") == null ? "A pessoa" : ctx.c(d.fullName(), "fullName");
         Params params = guidance.params();
         Set<String> renewals = guidance.pendingRenewals(s, employeeId);   // renovações à espera de validação: a anterior continua em vigor
         List<Obligation> pending = d.obligations().stream().filter(AssistantGuidance::isPending).toList();
-        List<Map<String, Object>> items = pending.stream().limit(MAX_ITEMS).map(o -> item(o, params, renewals, ctx)).toList();
+        List<Obligation> view = pending.stream().filter(o -> sl.accepts(o.compliance())).toList();   // "só os em atraso"
+        int shown = sl.limitOr(MAX_ITEMS);
+        List<Map<String, Object>> items = sl.count() ? List.of() : view.stream().limit(shown).map(o -> item(o, params, renewals, ctx)).toList();
         Map<String, Object> facts = new LinkedHashMap<>();
         facts.put("employeeId", d.employeeId());
         facts.put("status", label(d.status()));
@@ -216,11 +258,27 @@ public class AssistantService {
                 facts.put("pendingCount", pending.size());
                 facts.put("overdueCount", overdue);
                 facts.put("atRiskCount", atRisk);
-                facts.put("pending", items);
+                facts.put("filter", sl.filter().name());
+                facts.put("matchingCount", view.size());
+                if (!sl.count()) {
+                    facts.put("pending", items);
+                }
                 if (pending.isEmpty()) {
                     return new Built(who + " não tem formações obrigatórias pendentes na data de referência " + fmt(d.referenceDate()) + ".", facts);
                 }
-                StringBuilder t = new StringBuilder(who + " tem " + pending.size() + " obrigação(ões) pendente(s) (" + overdue + " em atraso, " + atRisk + " em risco): ");
+                String what = switch (sl.filter()) {
+                    case ALL -> "obrigação(ões) pendente(s)";
+                    case OVERDUE -> "obrigação(ões) em atraso";
+                    case AT_RISK -> "obrigação(ões) em risco";
+                };
+                if (view.isEmpty()) {
+                    return new Built(who + " não tem " + what.replace("(ões)", "ões").replace("(s)", "s") + " (tem " + pending.size() + " pendente(s) no total).", facts);
+                }
+                String split = sl.filter() == QuestionSlots.Filter.ALL ? " (" + overdue + " em atraso, " + atRisk + " em risco)" : "";
+                if (sl.count()) {
+                    return new Built(who + " tem " + view.size() + " " + what + split + ".", facts);
+                }
+                StringBuilder t = new StringBuilder(who + " tem " + view.size() + " " + what + split + (view.size() > items.size() ? "; a mostrar " + items.size() + ": " : ": "));
                 t.append(String.join("; ", items.stream().map(i -> i.get("title") + " (prazo " + (i.get("targetDate") == null ? "indisponível" : fmt((LocalDate) i.get("targetDate"))) + ")").toList())).append('.');
                 items.stream().filter(i -> i.get("targetDate") == null).forEach(i -> ctx.unavailable.add("targetDate:" + i.get("title")));
                 return new Built(t.toString(), facts);
@@ -282,10 +340,10 @@ public class AssistantService {
                 + ". As recomendações não contam para a conformidade.", facts);
     }
 
-    private Built team(Session s, EmployeeStatus status, Ctx ctx) {
+    private Built team(Session s, EmployeeStatus status, Ctx ctx, QuestionSlots sl) {
         ctx.sources.add("GET /api/compliance/employees?status=" + status.name());
         var lines = compliance.lines(s, status, null, null);
-        List<Map<String, Object>> items = lines.stream().limit(MAX_ITEMS).map(l -> {
+        List<Map<String, Object>> items = sl.count() ? List.of() : lines.stream().limit(sl.limitOr(MAX_ITEMS)).map(l -> {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("employeeId", l.employeeId());
             m.put("fullName", ctx.c(l.fullName(), "fullName"));
@@ -306,7 +364,10 @@ public class AssistantService {
         if (lines.isEmpty()) {
             return new Built("Nenhum subordinado direto está " + name + " na data de referência.", facts);
         }
-        return new Built(lines.size() + " subordinado(s) direto(s) " + name + ": " + String.join("; ", items.stream().map(i -> i.get("fullName") + (i.get("nextDeadline") == null ? "" : " (próximo prazo " + fmt((LocalDate) i.get("nextDeadline")) + ")")).toList()) + ".", facts);
+        if (sl.count()) {
+            return new Built(lines.size() + " subordinado(s) direto(s) " + name + ".", facts);
+        }
+        return new Built(lines.size() + " subordinado(s) direto(s) " + name + (lines.size() > items.size() ? "; a mostrar " + items.size() : "") + ": " + String.join("; ", items.stream().map(i -> i.get("fullName") + (i.get("nextDeadline") == null ? "" : " (próximo prazo " + fmt((LocalDate) i.get("nextDeadline")) + ")")).toList()) + ".", facts);
     }
 
     private Built teamCompliance(Session s, Ctx ctx) {
@@ -369,12 +430,12 @@ public class AssistantService {
                 + "Por BU (pessoa): " + String.join("; ", sum.byBusinessUnit().entrySet().stream().map(e -> e.getKey() + " " + e.getValue().employee().display()).toList()) + ".", facts);
     }
 
-    private Built overdue(Ctx ctx) {
+    private Built overdue(Ctx ctx, QuestionSlots sl) {
         ctx.sources.add("GET /api/compliance/trainings");
         var all = compliance.trainings(1000).stream().filter(c -> c.overdue() > 0).sorted(Comparator.comparingLong(ComplianceQueryService.CourseLine::overdue).reversed()
                 .thenComparing(ComplianceQueryService.CourseLine::courseId)).toList();
         long total = all.stream().mapToLong(ComplianceQueryService.CourseLine::overdue).sum();
-        List<Map<String, Object>> items = all.stream().limit(10).map(c -> {
+        List<Map<String, Object>> items = sl.count() ? List.of() : all.stream().limit(sl.limitOr(10)).map(c -> {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("courseId", c.courseId());
             m.put("title", ctx.c(c.title(), "title"));
@@ -389,6 +450,9 @@ public class AssistantService {
         facts.put("overdueReason", "Em atraso = prazo anterior à data de referência e formação ainda não concluída; «vence hoje» não é atraso e uma conclusão prevalece sobre o atraso.");
         if (all.isEmpty()) {
             return new Built("Não há formações em atraso na data de referência.", facts);
+        }
+        if (sl.count()) {
+            return new Built("Há " + total + " obrigações de formação em atraso, em " + all.size() + " curso(s).", facts);
         }
         return new Built("Há " + total + " obrigações de formação em atraso, em " + all.size() + " curso(s). Mais atrasados: "
                 + String.join("; ", items.stream().map(i -> i.get("title") + " (" + i.get("overdue") + ")").toList()) + ".", facts);
@@ -626,7 +690,7 @@ public class AssistantService {
         Map<String, Object> narr = new LinkedHashMap<>();
         out.forEach(i -> narr.put(i.code(), i.evidence()));
         narr.put("prioritizedActions", actions.stream().map(AssistantGuidance.Action::toMap).toList());
-        Map<String, Object> modelFacts = cleanForModel(stripPersonal(narr), ctx);
+        Map<String, Object> modelFacts = cleanForModel(stripPersonal(narr, models.external()), ctx);
         return new Insights(k.to(), k.scope(), out, ctx.warnings, narrator.explain("Explica estes indicadores e as ações prioritárias.", modelFacts), actions,
                 guidance.followUps(s.role(), null, Map.of(), List.of()));
     }
@@ -788,9 +852,15 @@ public class AssistantService {
     /** Ao modelo só vão factos do escopo, sem nomes nem emails (o texto oficial com nomes nunca passa por ele). */
     @SuppressWarnings("unchecked")
     static Map<String, Object> stripPersonal(Map<String, Object> facts) {
+        return stripPersonal(facts, false);
+    }
+
+    /** {@code external}: o modelo está fora da máquina, por isso também se tiram os ids de pessoas (só aliases e indicadores saem). */
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> stripPersonal(Map<String, Object> facts, boolean external) {
         Map<String, Object> out = new LinkedHashMap<>();
         facts.forEach((k, v) -> {
-            if (k.equals("fullName") || k.equals("email") || k.equals("name")) {
+            if (k.equals("fullName") || k.equals("email") || k.equals("name") || (external && k.equals("employeeId"))) {
                 return;
             }
             if (k.equals("daysToTarget")) {
@@ -801,20 +871,28 @@ public class AssistantService {
                 }
                 return;
             }
-            out.put(k, strip(v));
+            out.put(k, strip(v, external));
         });
         return out;
     }
 
     @SuppressWarnings("unchecked")
-    private static Object strip(Object v) {
+    private static Object strip(Object v, boolean external) {
         if (v instanceof Map<?, ?> m) {
-            return stripPersonal((Map<String, Object>) m);
+            return stripPersonal((Map<String, Object>) m, external);
         }
         if (v instanceof List<?> l) {
-            return l.stream().map(AssistantService::strip).toList();
+            return l.stream().map(i -> strip(i, external)).toList();
         }
         return v;
+    }
+
+    /** A explicação do modelo externo pode citar aliases: voltam a nomes; um alias que o sistema nunca emitiu é uma explicação inventada. */
+    private static Narrator.Explanation restore(Narrator.Explanation e, Pseudonyms ps) {
+        if (e.text() == null || !ps.external()) {
+            return e;
+        }
+        return ps.hasUnknownAlias(e.text()) ? new Narrator.Explanation(null, "REJECTED_UNGROUNDED") : new Narrator.Explanation(ps.unmask(e.text()), e.status());
     }
 
     private static String label(EmployeeStatus s) {

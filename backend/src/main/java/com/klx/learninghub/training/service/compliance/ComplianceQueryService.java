@@ -177,6 +177,30 @@ public class ComplianceQueryService {
     @Transactional(readOnly = true)
     public EmployeeDetail employee(Session s, Long employeeId) {
         access.requireView(s, employeeId);
+        return detail(employeeId);
+    }
+
+    /**
+     * Detalhe de uma pessoa dentro de um conjunto de ids que o CHAMADOR já determinou como visível (usado pelo assistente, cujo escopo pode ser mais
+     * largo ou mais estreito do que {@code EmployeeAccess}). Fora do conjunto é sempre 403: o conjunto é a única autorização.
+     */
+    @Transactional(readOnly = true)
+    public EmployeeDetail employeeIn(Set<Long> allowed, Long employeeId) {
+        if (employeeId == null || allowed == null || !allowed.contains(employeeId)) {
+            throw new ApiException.Forbidden("Sem acesso a este colaborador.");
+        }
+        return detail(employeeId);
+    }
+
+    /** Estados por pessoa de um conjunto de ids já autorizado pelo chamador (ver {@link #employeeIn}). */
+    @Transactional(readOnly = true)
+    public List<EmployeeLine> linesIn(Set<Long> allowed) {
+        Evaluation ev = engine.evaluate(p -> allowed.contains(p.employeeId()));
+        return ev.employees().stream().map(e -> line(e, ev.referenceDate()))
+                .sorted(Comparator.comparing(EmployeeLine::status).reversed().thenComparing(EmployeeLine::fullName).thenComparing(EmployeeLine::employeeId)).toList();
+    }
+
+    private EmployeeDetail detail(Long employeeId) {
         Evaluation ev = engine.evaluate(p -> p.employeeId().equals(employeeId));
         if (ev.employees().isEmpty()) {
             // Fora da população ativa na data de referência: sem obrigações nem estado (nunca presumido conforme).

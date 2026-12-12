@@ -681,4 +681,51 @@ class AssistantIT extends IsolatedDatabaseIT {
             default -> "Not Applicable";
         };
     }
+
+    // ============================================================ parâmetros da pergunta (quantos / liste N / filtro)
+
+    @Test
+    void quantosContaEListeNLimitaComAMesmaIntencao() throws Exception {
+        String total = ask(EMPLOYEE, "EMPLOYEE", "Quantos cursos pendentes eu tenho?");
+        String three = ask(EMPLOYEE, "EMPLOYEE", "Liste 3 cursos pendentes meus");
+        String all = ask(EMPLOYEE, "EMPLOYEE", "Que formações obrigatórias tenho pendentes?");
+        int pending = (int) num(all, "$.facts.pendingCount");
+        assertThat(pending).isGreaterThan(3);
+        assertThat(JsonPath.<String>read(total, "$.intent")).isEqualTo("PENDING_MANDATORY");
+        // "quantos": só o número, sem lista; o total é o mesmo do painel
+        assertThat((int) num(total, "$.facts.matchingCount")).isEqualTo(pending);
+        assertThat(JsonPath.<Map<String, Object>>read(total, "$.facts")).doesNotContainKey("pending");
+        assertThat(JsonPath.<String>read(total, "$.answer")).contains("tem " + pending + " ").doesNotContain("prazo");
+        // "liste 3": exatamente 3 itens, a resposta oficial diz quantos há no total
+        assertThat(JsonPath.<List<Object>>read(three, "$.facts.pending")).hasSize(3);
+        assertThat(JsonPath.<String>read(three, "$.answer")).contains("tem " + pending + " ").contains("a mostrar 3");
+        assertThat((int) num(three, "$.facts.pendingCount")).isEqualTo(pending);
+    }
+
+    @Test
+    void filtroDeEstadoELimiteSaoValidados() throws Exception {
+        String dash = fetch("/api/compliance/me", EMPLOYEE, "EMPLOYEE");
+        long overdue = ((List<?>) JsonPath.read(dash, "$.obligations[?(@.compliance == 'NON_COMPLIANT')]")).size();
+        String o = ask(EMPLOYEE, "EMPLOYEE", "Quais as formações pendentes em atraso?");
+        assertThat((int) num(o, "$.facts.matchingCount")).isEqualTo((int) overdue);
+        assertThat(JsonPath.<List<String>>read(o, "$.facts.pending[*].compliance")).isNotEmpty().containsOnly("NON_COMPLIANT");
+        // um número absurdo é cortado ao teto; zero e negativos são ignorados
+        String huge = ask(EMPLOYEE, "EMPLOYEE", "Liste 5000 cursos pendentes");
+        assertThat(JsonPath.<List<Object>>read(huge, "$.facts.pending").size()).isLessThanOrEqualTo(25);
+        String zero = ask(EMPLOYEE, "EMPLOYEE", "Liste 0 cursos pendentes");
+        assertThat(JsonPath.<List<Object>>read(zero, "$.facts.pending")).isNotEmpty();
+    }
+
+    @Test
+    void gestorContaELimitaAEquipaSemSairDoEscopo() throws Exception {
+        String n = ask(MANAGER, "MANAGER", "Quantos subordinados estão não conformes?");
+        String two = ask(MANAGER, "MANAGER", "Liste 2 subordinados não conformes");
+        int count = (int) num(two, "$.facts.count");
+        assertThat((int) num(n, "$.facts.count")).isEqualTo(count);
+        assertThat(JsonPath.<List<Object>>read(n, "$.facts.people")).isEmpty();   // contar não lista ninguém
+        assertThat(JsonPath.<List<Object>>read(two, "$.facts.people")).hasSize(2);
+        // pedir mais itens não amplia o escopo: o colaborador continua sem acesso à equipa
+        String refused = ask(EMPLOYEE, "EMPLOYEE", "Liste 10 subordinados não conformes");
+        assertThat(JsonPath.<Boolean>read(refused, "$.refused")).isTrue();
+    }
 }

@@ -3,20 +3,17 @@ package com.klx.learninghub.assistant.service;
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
-import dev.langchain4j.model.ollama.OllamaChatModel;
-import java.time.Duration;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Camada OPCIONAL de linguagem natural, falada através do LangChain4j com um modelo LOCAL no Ollama (nenhuma chamada sai da máquina/rede interna).
+ * Camada OPCIONAL de linguagem natural, falada através do LangChain4j com o modelo configurado em {@link AiModels} (por defeito local, no Ollama; opcionalmente o Claude).
  * A resposta oficial do assistente é sempre a determinística (números, pessoas e estados vêm dos serviços); o modelo só acrescenta uma explicação
  * curta, alimentada SÓ com factos já filtrados pelo escopo do role e sem nomes nem emails. A explicação só é aceite se todos os números, datas e
  * URLs que cita existirem nos factos e se não parecer uma instrução; caso contrário é descartada. Desligado por defeito (klx.ai.enabled=false).
@@ -47,17 +44,13 @@ public class Narrator {
     private final ChatModel model;
     private final String modelName;
     private final ObjectMapper json;
+    private final NameLeakGuard names;
 
-    public Narrator(@Value("${klx.ai.enabled:false}") boolean enabled, @Value("${klx.ai.base-url:http://localhost:11434}") String baseUrl,
-                    @Value("${klx.ai.model:qwen2.5:7b-instruct}") String modelName, @Value("${klx.ai.timeout-seconds:120}") long timeoutSeconds,
-                    ObjectMapper json) {
+    public Narrator(AiModels models, ObjectMapper json, NameLeakGuard names) {
         this.json = json;
-        this.modelName = modelName;
-        this.model = enabled ? OllamaChatModel.builder().baseUrl(baseUrl).modelName(modelName).temperature(0.0).seed(42)
-                .timeout(Duration.ofSeconds(timeoutSeconds)).numPredict(400).build() : null;
-        if (enabled) {
-            log.info("Assistente de IA ligado: modelo local '{}' em {}", modelName, baseUrl);
-        }
+        this.names = names;
+        this.modelName = models.modelName(false);
+        this.model = models.fast(400);
     }
 
     public boolean enabled() {
@@ -83,7 +76,7 @@ public class Narrator {
                 return new Explanation(null, "EMPTY");
             }
             String t = text.trim();
-            if (!grounded(t, factsJson) || SafeText.suspicious(t) || contradictsAvailability(t, facts) || inventsTrend(t, factsJson)) {
+            if (!grounded(t, factsJson) || SafeText.suspicious(t) || contradictsAvailability(t, facts) || inventsTrend(t, factsJson) || !StateNumberGuard.consistent(t, json.readTree(factsJson)) || names.leaks(t, factsJson)) {
                 log.info("Explicação do modelo descartada (não fundamentada nos factos)");
                 return new Explanation(null, "REJECTED_UNGROUNDED");
             }

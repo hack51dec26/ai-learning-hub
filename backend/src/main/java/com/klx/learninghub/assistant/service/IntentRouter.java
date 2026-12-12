@@ -16,14 +16,14 @@ public final class IntentRouter {
     public enum Intent {
         PENDING_MANDATORY, NEXT_DEADLINE, MY_COMPLIANCE, MY_RECOMMENDATIONS,
         TEAM_AT_RISK, TEAM_NON_COMPLIANT, TEAM_COMPLIANCE, PERSON_COMPLIANCE,
-        BU_COMPLIANCE, OVERDUE_TRAINING, IFCAM_CHANGES, KPIS, COURSE_SUGGESTION, UNKNOWN
+        BU_COMPLIANCE, OVERDUE_TRAINING, IFCAM_CHANGES, KPIS, COURSE_SUGGESTION, OPEN, UNKNOWN
     }
 
-    private static final Set<Intent> EMPLOYEE = Set.of(Intent.PENDING_MANDATORY, Intent.NEXT_DEADLINE, Intent.MY_COMPLIANCE, Intent.MY_RECOMMENDATIONS, Intent.COURSE_SUGGESTION);
+    private static final Set<Intent> EMPLOYEE = Set.of(Intent.PENDING_MANDATORY, Intent.NEXT_DEADLINE, Intent.MY_COMPLIANCE, Intent.MY_RECOMMENDATIONS, Intent.COURSE_SUGGESTION, Intent.OPEN);
     private static final Set<Intent> MANAGER = Set.of(Intent.PENDING_MANDATORY, Intent.NEXT_DEADLINE, Intent.MY_COMPLIANCE, Intent.MY_RECOMMENDATIONS, Intent.COURSE_SUGGESTION,
-            Intent.TEAM_AT_RISK, Intent.TEAM_NON_COMPLIANT, Intent.TEAM_COMPLIANCE, Intent.PERSON_COMPLIANCE, Intent.KPIS);
+            Intent.TEAM_AT_RISK, Intent.TEAM_NON_COMPLIANT, Intent.TEAM_COMPLIANCE, Intent.PERSON_COMPLIANCE, Intent.KPIS, Intent.OPEN);
     private static final Set<Intent> TRAINING = Set.of(Intent.PENDING_MANDATORY, Intent.NEXT_DEADLINE, Intent.MY_COMPLIANCE, Intent.MY_RECOMMENDATIONS, Intent.COURSE_SUGGESTION,
-            Intent.PERSON_COMPLIANCE, Intent.BU_COMPLIANCE, Intent.OVERDUE_TRAINING, Intent.IFCAM_CHANGES, Intent.KPIS);
+            Intent.PERSON_COMPLIANCE, Intent.BU_COMPLIANCE, Intent.OVERDUE_TRAINING, Intent.IFCAM_CHANGES, Intent.KPIS, Intent.OPEN);
 
     private static final Pattern IFCAM = Pattern.compile("ifcam|diretorio|directory|change report|excec|exception");
     private static final Pattern KPI = Pattern.compile("kpi|indicador|indicators|horas de formacao|total hours|taxa de implementacao|implementation rate|pedidos de formacao|training requests");
@@ -118,11 +118,12 @@ public final class IntentRouter {
     }
 
     public static Set<Intent> supported(AppRole role) {
-        return switch (role) {
+        // OPEN (modo agente) não é uma "pergunta que se sugere": fica fora das listas de ajuda
+        return (switch (role) {
             case EMPLOYEE -> EMPLOYEE;
             case MANAGER -> MANAGER;
             case TRAINING -> TRAINING;
-            default -> Set.of();
-        };
+            default -> Set.<Intent>of();
+        }).stream().filter(i -> i != Intent.OPEN).collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 }

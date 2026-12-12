@@ -176,7 +176,19 @@ Sugestões de cursos (AT10): só cursos **ativos** com fornecedor e URL registad
 
 O `Narrator` recebe a mesma causa e as mesmas prioridades (sem nomes nem e-mails) e só as parafraseia: a explicação é descartada se citar números, datas ou URLs que não estejam nos factos, se afirmar tendências, comparações com outros períodos ou previsões que os factos não contenham, ou se parecer uma instrução. Uma pergunta que pareça uma instrução é substituída por `[conteúdo suspeito omitido]` antes de ir ao modelo.
 
-IA opcional e **local**: modelo no Ollama (container `ai-learning-hub-ollama`, só em `127.0.0.1`) falado via LangChain4j. Ligar com `KLX_AI_ENABLED=true` no `.env`, `scripts/ollama-pull.sh` (uma vez) e `docker compose --profile ai up -d --build api`; modelo em `KLX_AI_MODEL` (por defeito `qwen2.5:7b-instruct`), tempo limite em `KLX_AI_TIMEOUT_SECONDS`. Desligado, nada muda e nada sai da aplicação.
+IA opcional (LangChain4j): `klx.ai.provider=ollama` (por defeito, modelo local em container, só em `127.0.0.1`) ou `anthropic` (Claude pela API; chave só em `ANTHROPIC_API_KEY`, nunca no código; sem chave degrada para o local). Ligar com `KLX_AI_ENABLED=true` no `.env`, `scripts/ollama-pull.sh` (uma vez) e `docker compose --profile ai up -d --build api`.
+
+| Propriedade (variável) | Por defeito | Para quê |
+|---|---|---|
+| `klx.ai.enabled` (`KLX_AI_ENABLED`) | `false` | liga o modelo (explicação, classificador de intenções e modo agente) |
+| `klx.ai.provider` (`KLX_AI_PROVIDER`) | `ollama` | `ollama` (local) ou `anthropic` |
+| `klx.ai.base-url`, `klx.ai.model` | `http://ollama:11434`, `qwen2.5:7b-instruct` | modelo local |
+| `klx.ai.anthropic.model`, `klx.ai.anthropic.agent-model` | `claude-haiku-5-5`, `claude-sonnet-5-5` | classificar/explicar e agente |
+| `klx.ai.fallback-to-local` | `true` | se o Claude falhar, repete no modelo local |
+| `klx.ai.timeout-seconds`, `klx.ai.agent-timeout-seconds` | `120`, `300` | tempos limite (o agente faz várias idas ao modelo) |
+| `klx.assistant.manager-scope` | `direct` | `direct` (FD §3.5: só subordinados diretos) ou `subtree` (toda a árvore; mostra mais do que os painéis) |
+
+Com o provedor externo, nomes, e-mails e ids são trocados por aliases antes de sair e o texto volta com os nomes; ligar o `anthropic` envia dados do escopo (pseudonimizados) para a Anthropic.
 
 Exemplo (IFCAM): `curl -H 'X-Session-Email: pedro.almeida.luar.00030@example.invalid' -H 'X-Session-Role: TRAINING' -F 'file=@data/20261118_Extract_IFCAM - Copia.csv' localhost:8080/api/imports/ifcam`.
 Depois de importar, `scripts/baseline.sh restore` repõe o estado inicial.
