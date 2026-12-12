@@ -105,7 +105,9 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 export function Progress({ value, label }: { value: number; label: string }) {
   return <progress className="progress" max={100} value={value} aria-label={label}>{value}%</progress>
 }
-export function Overlay({ title, children, onClose, drawer = false }: { title: string; children: ReactNode; onClose: () => void; drawer?: boolean }) {
+export function Overlay({ title, children, onClose, drawer = false, className = '' }: {
+  title: string; children: ReactNode; onClose: () => void; drawer?: boolean; className?: string
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useId()
   const error = useContext(AppContext)?.error
@@ -114,7 +116,7 @@ export function Overlay({ title, children, onClose, drawer = false }: { title: s
     element?.showModal()
     return () => { if (element?.open) element.close() }
   }, [])
-  return <dialog ref={dialog} className={drawer ? 'dialog drawer' : 'dialog'} aria-labelledby={heading}
+  return <dialog ref={dialog} className={`dialog${drawer ? ' drawer' : ''} ${className}`} aria-labelledby={heading}
     onCancel={event => { event.preventDefault(); onClose() }}>
     <div className="dialog-heading"><h2 id={heading}>{title}</h2><button className="icon-btn" type="button" aria-label="Close" onClick={onClose}><Icon name="x" /></button></div>
     <div className="dialog-body">{error && <ErrorMessage>{error}</ErrorMessage>}{children}</div>
