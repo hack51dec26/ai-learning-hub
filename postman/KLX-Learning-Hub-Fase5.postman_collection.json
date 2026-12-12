@@ -411,6 +411,15 @@
                   "pm.test('aceite', () => pm.expect(d.acceptedAt).to.be.a('string'));"
                 ]
               }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('recId')) { throw new Error('A variável {{recId}} está vazia: corra primeiro o pedido \"Manager recomenda ao subordinado\" (a pasta deve correr em ordem).'); }"
+                ]
+              }
             }
           ],
           "request": {
@@ -436,7 +445,8 @@
                 "{{recId}}",
                 "accept"
               ]
-            }
+            },
+            "description": "Depende de: {{recId}} (definida por \"Manager recomenda ao subordinado\")."
           }
         },
         {
@@ -631,6 +641,22 @@
                   "pm.test('lida', () => pm.expect(d.readAt).to.be.a('string'));"
                 ]
               }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('notifId')) {",
+                  "  // fallback: vai buscar a notificação mais recente do employee",
+                  "  pm.sendRequest({url: pm.environment.get('baseUrl') + '/api/notifications', method: 'GET',",
+                  "    header: {'X-Session-Email': pm.environment.get('employeeEmail'), 'X-Session-Role': 'EMPLOYEE'}}, (err, res) => {",
+                  "    const items = res && res.json().items;",
+                  "    if (items && items.length) { pm.collectionVariables.set('notifId', items[0].notificationId); }",
+                  "  });",
+                  "}"
+                ]
+              }
             }
           ],
           "request": {
@@ -656,7 +682,8 @@
                 "{{notifId}}",
                 "read"
               ]
-            }
+            },
+            "description": "Depende de: {{notifId}} (definida por \"Employee recebeu atribuição e recomendação\")."
           }
         },
         {
@@ -668,6 +695,22 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('notifId')) {",
+                  "  // fallback: vai buscar a notificação mais recente do employee",
+                  "  pm.sendRequest({url: pm.environment.get('baseUrl') + '/api/notifications', method: 'GET',",
+                  "    header: {'X-Session-Email': pm.environment.get('employeeEmail'), 'X-Session-Role': 'EMPLOYEE'}}, (err, res) => {",
+                  "    const items = res && res.json().items;",
+                  "    if (items && items.length) { pm.collectionVariables.set('notifId', items[0].notificationId); }",
+                  "  });",
+                  "}"
                 ]
               }
             }
@@ -695,7 +738,8 @@
                 "{{notifId}}",
                 "read"
               ]
-            }
+            },
+            "description": "Depende de: {{notifId}} (definida por \"Employee recebeu atribuição e recomendação\")."
           }
         },
         {
@@ -926,6 +970,15 @@
                   "pm.test('STAGE_NOT_CURRENT', () => pm.expect(d.code).to.eql('STAGE_NOT_CURRENT'));"
                 ]
               }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('reqId')) { throw new Error('A variável {{reqId}} está vazia: corra primeiro o pedido \"Employee submete pedido\" (a pasta deve correr em ordem).'); }"
+                ]
+              }
             }
           ],
           "request": {
@@ -964,7 +1017,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Depende de: {{reqId}} (definida por \"Employee submete pedido\")."
           }
         },
         {
@@ -978,6 +1032,15 @@
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
                   "const d = pm.response.json();",
                   "pm.test('agora Training', () => pm.expect(d.currentStage).to.eql('TRAINING'));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('reqId')) { throw new Error('A variável {{reqId}} está vazia: corra primeiro o pedido \"Employee submete pedido\" (a pasta deve correr em ordem).'); }"
                 ]
               }
             }
@@ -1018,7 +1081,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Depende de: {{reqId}} (definida por \"Employee submete pedido\")."
           }
         },
         {
@@ -1032,6 +1096,15 @@
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
                   "const d = pm.response.json();",
                   "pm.test('aprovado com atribuição', () => { pm.expect(d.state).to.eql('APPROVED'); pm.expect(d.resultingAssignmentId).to.be.a('string'); });"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('reqId')) { throw new Error('A variável {{reqId}} está vazia: corra primeiro o pedido \"Employee submete pedido\" (a pasta deve correr em ordem).'); }"
                 ]
               }
             }
@@ -1072,7 +1145,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Depende de: {{reqId}} (definida por \"Employee submete pedido\")."
           }
         },
         {
@@ -1086,6 +1160,15 @@
                   "pm.test('HTTP 422', () => pm.response.to.have.status(422));",
                   "const d = pm.response.json();",
                   "pm.test('REQUEST_CLOSED', () => pm.expect(d.code).to.eql('REQUEST_CLOSED'));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('reqId')) { throw new Error('A variável {{reqId}} está vazia: corra primeiro o pedido \"Employee submete pedido\" (a pasta deve correr em ordem).'); }"
                 ]
               }
             }
@@ -1126,7 +1209,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Depende de: {{reqId}} (definida por \"Employee submete pedido\")."
           }
         },
         {
@@ -1389,6 +1473,15 @@
                   "pm.test('HTTP 403', () => pm.response.to.have.status(403));"
                 ]
               }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('certId')) { throw new Error('A variável {{certId}} está vazia: corra primeiro o pedido \"Registar certificação\" (a pasta deve correr em ordem).'); }"
+                ]
+              }
             }
           ],
           "request": {
@@ -1427,7 +1520,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Depende de: {{certId}} (definida por \"Registar certificação\")."
           }
         },
         {
@@ -1441,6 +1535,15 @@
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
                   "const d = pm.response.json();",
                   "pm.test('em vigor, expira dentro da janela de 60 dias (inclusive) → At Risk', () => { pm.expect(d.inForce).to.eql(true); pm.expect(d.compliance).to.eql('AT_RISK'); });"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('certId')) { throw new Error('A variável {{certId}} está vazia: corra primeiro o pedido \"Registar certificação\" (a pasta deve correr em ordem).'); }"
                 ]
               }
             }
@@ -1481,7 +1584,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Depende de: {{certId}} (definida por \"Registar certificação\")."
           }
         },
         {
@@ -1495,6 +1599,15 @@
                   "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
                   "const d = pm.response.json();",
                   "pm.collectionVariables.set('renewalId', d.certificationId);"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('certId')) { throw new Error('A variável {{certId}} está vazia: corra primeiro o pedido \"Registar certificação\" (a pasta deve correr em ordem).'); }"
                 ]
               }
             }
@@ -1533,7 +1646,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Depende de: {{certId}} (definida por \"Registar certificação\")."
           }
         },
         {
@@ -1547,6 +1661,15 @@
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
                   "const d = pm.response.json();",
                   "pm.test('em vigor', () => pm.expect(d.status).to.eql('IN_FORCE'));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('certId')) { throw new Error('A variável {{certId}} está vazia: corra primeiro o pedido \"Registar certificação\" (a pasta deve correr em ordem).'); }"
                 ]
               }
             }
@@ -1573,7 +1696,8 @@
                 "certifications",
                 "{{certId}}"
               ]
-            }
+            },
+            "description": "Depende de: {{certId}} (definida por \"Registar certificação\")."
           }
         },
         {
@@ -1587,6 +1711,15 @@
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
                   "const d = pm.response.json();",
                   "pm.test('Compliant com a nova expiração', () => { pm.expect(d.compliance).to.eql('COMPLIANT'); pm.expect(d.expirationDate).to.eql('2029-01-01'); });"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('renewalId')) { throw new Error('A variável {{renewalId}} está vazia: corra primeiro o pedido \"Renovação ligada à anterior\" (a pasta deve correr em ordem).'); }"
                 ]
               }
             }
@@ -1627,7 +1760,8 @@
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Depende de: {{renewalId}} (definida por \"Renovação ligada à anterior\")."
           }
         },
         {
@@ -1641,6 +1775,15 @@
                   "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
                   "const d = pm.response.json();",
                   "pm.test('REPLACED pela renovação', () => { pm.expect(d.status).to.eql('REPLACED'); pm.expect(d.replacedBy).to.eql(pm.collectionVariables.get('renewalId')); });"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('certId')) { throw new Error('A variável {{certId}} está vazia: corra primeiro o pedido \"Registar certificação\" (a pasta deve correr em ordem).'); }"
                 ]
               }
             }
@@ -1667,7 +1810,8 @@
                 "certifications",
                 "{{certId}}"
               ]
-            }
+            },
+            "description": "Depende de: {{certId}} (definida por \"Registar certificação\")."
           }
         }
       ]
@@ -1840,23 +1984,28 @@
   "variable": [
     {
       "key": "recId",
-      "value": ""
+      "value": "",
+      "description": "Preenchida em tempo de execução pelo pedido \"Manager recomenda ao subordinado\". Corra a pasta em ordem (ou esse pedido antes)."
     },
     {
       "key": "notifId",
-      "value": ""
+      "value": "",
+      "description": "Preenchida em tempo de execução pelo pedido \"Employee recebeu atribuição e recomendação\". Corra a pasta em ordem (ou esse pedido antes)."
     },
     {
       "key": "reqId",
-      "value": ""
+      "value": "",
+      "description": "Preenchida em tempo de execução pelo pedido \"Employee submete pedido\". Corra a pasta em ordem (ou esse pedido antes)."
     },
     {
       "key": "certId",
-      "value": ""
+      "value": "",
+      "description": "Preenchida em tempo de execução pelo pedido \"Registar certificação\". Corra a pasta em ordem (ou esse pedido antes)."
     },
     {
       "key": "renewalId",
-      "value": ""
+      "value": "",
+      "description": "Preenchida em tempo de execução pelo pedido \"Renovação ligada à anterior\". Corra a pasta em ordem (ou esse pedido antes)."
     }
   ]
 }
