@@ -11,6 +11,9 @@ spring:
       max-request-size: 25MB
   jpa:
     open-in-view: false
+    properties:
+      # O LangChain4j traz o Jackson 2 para o classpath; as entidades usam JsonNode/Map do Jackson 3. Fixar o formatador evita que o Hibernate escolha o errado.
+      hibernate.type.json_format_mapper: org.hibernate.type.format.jackson.Jackson3JsonFormatMapper
     hibernate:
       ddl-auto: validate    # o esquema é do Flyway; o Hibernate só confere os mapeamentos
   flyway:

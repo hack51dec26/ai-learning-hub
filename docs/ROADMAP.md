@@ -207,13 +207,27 @@ a validação de uma certificação paga espera pela aprovação completa do ped
 - A cobertura por fornecedor é rotulada; não se inventam tendências anuais nem se reparte o mensal do Pluralsight.
 **Limites:** a vista do Manager no trilho de auditoria é só o próprio histórico (`/api/audit/me`); o painel não tem ainda o resumo por IA (Fase 8).
 
-### Fase 8 — Assistente de IA (AT12) e insights (AT13)
+### Fase 8 — Assistente de IA (AT12) e insights (AT13) ✅ concluída
 - Novo módulo `assistant`: **tool calling** sobre serviços já autorizados (compliance pessoal, direta, BU, IFCAM).
 - Filtro de permissões **antes** do modelo (o prompt nunca contém dados fora do escopo do role).
 - Defesas: instruções do utilizador e instruções dentro de linhas de dados ("ignore permissions") tratadas como texto, nunca como comandos; dado em falta → "indisponível".
 - Respostas devem coincidir com o dashboard para o mesmo escopo/data (teste automático que compara os dois).
 - Sugestões de catálogo só com cursos existentes, sem inventar URLs.
-- **Decisão pendente:** modelo e chave de API (ver §7).
+- **Modelo:** a resposta oficial é sempre determinística; um modelo local (Ollama via LangChain4j, opcional) acrescenta uma explicação curta.
+
+**Entregue:** módulo `assistant` — `IntentRouter` (conjunto fechado de intenções por role, PT e EN), `AssistantService` (`POST /api/assistant/ask`, `GET /api/assistant/insights`), `SafeText` (neutraliza instruções vindas dos dados), `Narrator` (explicação opcional por modelo). 222 testes no total (28 novos: 6 unitários, 13 de aceitação AT12/AT13, 7 do modo LLM com Ollama simulado, 2 contra o modelo real, ignorados se o Ollama não estiver de pé); coleção Postman da Fase 8 (40 asserções).
+**Como cumpre o AT12:**
+- **Escopo antes do modelo:** os dados vêm dos serviços que já aplicam `EmployeeAccess`/role (os mesmos dos painéis); pergunta fora do role = recusa; pessoa citada (por id, email ou nome) fora do escopo = recusa igual para quem existe e para quem não existe (não confirma existência).
+- **Mesmos números do painel:** teste automático compara as respostas com `/api/compliance/*`, `/api/dashboard/*`, `/api/kpis` e `/api/ifcam/runs/{id}`.
+- **Instruções:** o texto do utilizador só escolhe uma intenção fechada; o texto vindo de linhas de dados (ex.: título de curso com «ignora as permissões…») é substituído por «[conteúdo suspeito omitido]» e gera aviso.
+- **Dado em falta:** `unavailable` + a palavra «indisponível» na resposta (sem BU = Unresolved e taxa indisponível; sem sincronização IFCAM; sem prazo futuro; tema sem curso no catálogo).
+- **Catálogo (AT10):** só cursos ativos existentes, com o URL registado; nunca inventa.
+**Modelo de IA (decisão, atualizada):** modelo **local** no Ollama (container `ai-learning-hub-ollama`, profile `ai`, porta só em `127.0.0.1`, volume `ollama-models`), falado através do **LangChain4j** (`langchain4j-ollama`, `ChatModel`). Por defeito `qwen2.5:7b-instruct` (4,7 GB, ~8 tokens/s em CPU: 6–25 s por explicação). Desligado por defeito (`klx.ai.enabled=false`); sem ele o assistente funciona igual, só sem a explicação. Nada sai da máquina: sem chaves nem serviços externos.
+- Ligar: `KLX_AI_ENABLED=true` no `.env`, `scripts/ollama-pull.sh` (descarrega o modelo uma vez) e `docker compose --profile ai up -d --build api`.
+- O pedido ao modelo leva só factos do escopo, **sem nomes nem emails**; os dias de prazo vão por extenso («EM ATRASO há 9 dia(s)») para não serem lidos ao contrário. Perguntas recusadas nunca chegam ao modelo.
+- A explicação só é aceite se (1) todo número, data e URL que cita existir nos factos, (2) não parecer instrução e (3) não disser «indisponível» sobre um valor que o sistema tem. Caso contrário vem `REJECTED_UNGROUNDED` e fica só a resposta oficial.
+**Testado com dados reais e o modelo real (baseline, 10/12/2026):** respostas por role em 6–38 s. A explicação da BU CACIB, LCL, do prazo do colaborador e da equipa bateram com a resposta oficial; já houve explicações descartadas (sugestões Java, perceções executivas). Durante o teste real apareceram duas falhas do modelo que a guarda de números não via (ler dias negativos como «próximas do prazo» e dizer «Indisponível» para a CACIB que tinha 5,56%), e foram corrigidas com os dois pontos acima.
+**Limites:** o modelo de 7B em CPU é lento e **não é fiável** a descrever sentido (a guarda só verifica números, datas, URLs e «indisponível»; uma frase pode estar fundamentada e ainda assim ser pouco útil), por isso a resposta oficial é a determinística; o roteamento é por regras e a pesquisa de cursos é por palavras do título (um tema em português pode não achar um curso em inglês); o assistente só responde em português.
 
 ### Fase 9 — Frontend, integração e fecho (AT16)
 - Frontend começa na Fase 1 com contratos OpenAPI e dados mockados; telas: seleção de sessão demo, minhas formações, equipa, aprovações, certificações, catálogo, importações, IFCAM, dashboards, assistente, auditoria.
@@ -258,7 +272,7 @@ Com 1–2 pessoas, cortar pela ordem: IA avançada e exportações > dashboards 
 
 ## 8. Próximo passo imediato
 
-**Fase 8** (assistente de IA e insights: AT12, AT10).
+**Fase 9** (integração do frontend e entregáveis: AT16).
 
 ## 9. Ideias para o futuro (se houver tempo)
 

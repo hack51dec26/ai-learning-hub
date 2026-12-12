@@ -606,6 +606,27 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/CourseResponse"
+  /api/assistant/ask:
+    post:
+      tags:
+      - "Assistente de IA (AT12, AT13)"
+      summary: Pergunta ao assistente. Só responde com dados do escopo do role; fora
+        dele recusa. A resposta oficial é determinística; a explicação do modelo é
+        opcional
+      operationId: ask
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AskRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Answer"
   /api/assignments:
     get:
       tags:
@@ -2003,6 +2024,20 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/PageResponseRow"
+  /api/assistant/insights:
+    get:
+      tags:
+      - "Assistente de IA (AT12, AT13)"
+      summary: "Perceções executivas fundamentadas nos mesmos KPIs e painéis (TRAINING:\
+        \ empresa; MANAGER: equipa)"
+      operationId: insights
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Insights"
   /api/assignments/{assignmentId}:
     get:
       tags:
@@ -2623,6 +2658,49 @@ components:
         roleRelevant:
           type: boolean
         comment:
+          type: string
+    AskRequest:
+      type: object
+      properties:
+        question:
+          type: string
+    Answer:
+      type: object
+      properties:
+        intent:
+          type: string
+        refused:
+          type: boolean
+        answer:
+          type: string
+        facts:
+          type: object
+          additionalProperties: {}
+        unavailable:
+          type: array
+          items:
+            type: string
+        warnings:
+          type: array
+          items:
+            type: string
+        scope:
+          type: string
+        referenceDate:
+          type: string
+          format: date
+        explanation:
+          $ref: "#/components/schemas/Explanation"
+        sources:
+          type: array
+          items:
+            type: string
+    Explanation:
+      type: object
+      properties:
+        text:
+          type: string
+        status:
           type: string
     AssignResult:
       type: object
@@ -3691,6 +3769,41 @@ components:
         before: {}
         after: {}
         details: {}
+    Insight:
+      type: object
+      properties:
+        code:
+          type: string
+        title:
+          type: string
+        text:
+          type: string
+        evidence:
+          type: object
+          additionalProperties: {}
+        suggestedAction:
+          type: string
+        course:
+          type: object
+          additionalProperties: {}
+    Insights:
+      type: object
+      properties:
+        referenceDate:
+          type: string
+          format: date
+        scope:
+          type: string
+        insights:
+          type: array
+          items:
+            $ref: "#/components/schemas/Insight"
+        warnings:
+          type: array
+          items:
+            type: string
+        explanation:
+          $ref: "#/components/schemas/Explanation"
     PageResponseActivityView:
       type: object
       properties:

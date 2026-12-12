@@ -1,0 +1,638 @@
+package com.klx.learninghub.assistant.service;
+
+import com.klx.learninghub.analytics.service.KpiService;
+import com.klx.learninghub.assistant.service.IntentRouter.Intent;
+import com.klx.learninghub.catalog.domain.Course;
+import com.klx.learninghub.catalog.service.CatalogService;
+import com.klx.learninghub.core.error.ApiException;
+import com.klx.learninghub.core.security.Session;
+import com.klx.learninghub.core.service.AuditService;
+import com.klx.learninghub.core.service.ConfigService;
+import com.klx.learninghub.ifcam.service.IfcamSyncService;
+import com.klx.learninghub.people.service.EmployeeAccess;
+import com.klx.learninghub.people.service.HrDirectoryFacts;
+import com.klx.learninghub.people.service.IdentityResolver;
+import com.klx.learninghub.shared.domain.AppRole;
+import com.klx.learninghub.training.domain.AssignmentType;
+import com.klx.learninghub.training.domain.ComplianceStatus;
+import com.klx.learninghub.training.service.AssignmentService;
+import com.klx.learninghub.training.service.compliance.ComplianceModel.Obligation;
+import com.klx.learninghub.training.service.compliance.ComplianceQueryService;
+import com.klx.learninghub.training.service.compliance.ComplianceRules.EmployeeStatus;
+import com.klx.learninghub.training.service.compliance.ComplianceRules.TrainingStatus;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+/**
+ * Assistente de aprendizagem (AT12) e perceções executivas (AT13). Princípios:
+ * <ol>
+ *   <li>O escopo decide ANTES de qualquer modelo: os dados vêm dos serviços que já aplicam {@code EmployeeAccess}/role; nada fora do escopo é lido.</li>
+ *   <li>A resposta oficial é determinística (mesmos serviços dos painéis): números, pessoas e estados nunca dependem de um modelo.</li>
+ *   <li>A pergunta e o texto dos dados são só texto: escolhem uma intenção fechada ou são mostrados como dado; nunca executados.</li>
+ *   <li>Dado em falta é dito como "indisponível"; nunca se preenche.</li>
+ * </ol>
+ */
+@Service
+@RequiredArgsConstructor
+public class AssistantService {
+
+    public record Answer(String intent, boolean refused, String answer, Map<String, Object> facts, List<String> unavailable, List<String> warnings,
+                         String scope, LocalDate referenceDate, Narrator.Explanation explanation, List<String> sources) {
+    }
+
+    public record Insight(String code, String title, String text, Map<String, Object> evidence, String suggestedAction, Map<String, Object> course) {
+    }
+
+    public record Insights(LocalDate referenceDate, String scope, List<Insight> insights, List<String> warnings, Narrator.Explanation explanation) {
+    }
+
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final Pattern EMAIL = Pattern.compile("[\\w.+'-]+@[\\w.-]+\\.[a-z]{2,}", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ID_REF = Pattern.compile("(?i)(?:employee|colaborador|funcionario|funcionário|pessoa|id|#)\\s*[:#]?\\s*(\\d{1,7})");
+    private static final Set<String> STOP = Set.of("quero", "curso", "cursos", "sobre", "para", "aprender", "sugira", "sugestao", "sugestoes", "sugerir", "catalogo", "course", "courses",
+            "about", "learn", "suggest", "tenho", "alguma", "algum", "qual", "quais", "voce", "gostaria", "preciso", "algo", "tema", "area", "formacao", "uma", "de", "com", "que");
+    private static final int MAX_ITEMS = 25;
+
+    private final ComplianceQueryService compliance;
+    private final AssignmentService assignments;
+    private final CatalogService catalog;
+    private final KpiService kpis;
+    private final IfcamSyncService ifcam;
+    private final EmployeeAccess access;
+    private final HrDirectoryFacts hr;
+    private final IdentityResolver identity;
+    private final ConfigService config;
+    private final AuditService audit;
+    private final Narrator narrator;
+
+    /** Estado de um pedido: avisos de conteúdo suspeito, fontes usadas e dados em falta. */
+    private static final class Ctx {
+        final List<String> warnings = new ArrayList<>();
+        final List<String> unavailable = new ArrayList<>();
+        final List<String> sources = new ArrayList<>();
+
+        String c(String s, String where) {
+            return s == null ? null : SafeText.cleanText(s, warnings, where);
+        }
+    }
+
+    private record Built(String text, Map<String, Object> facts) {
+    }
+
+    // ================================================================ perguntas
+
+    /** Sem transação à volta: a chamada ao modelo local demora segundos e não pode prender uma ligação à base de dados. */
+    public Answer ask(Session s, String question) {
+        if (question == null || question.isBlank()) {
+            throw new ApiException.BadRequest("EMPTY_QUESTION", "A pergunta não pode estar vazia.");
+        }
+        if (question.length() > 500) {
+            throw new ApiException.BadRequest("QUESTION_TOO_LONG", "A pergunta tem no máximo 500 caracteres.");
+        }
+        LocalDate ref = config.referenceDate();
+        Ctx ctx = new Ctx();
+        Answer a = answer(s, question, ref, ctx);
+        // O trilho guarda a intenção e o desfecho, nunca o texto da pergunta (minimização de dados pessoais).
+        audit.record("ASSISTANT_QUESTION", "assistant", a.intent(), null, null, Map.of("intent", a.intent(), "refused", a.refused(), "role", s.role().name(),
+                "explanation", a.explanation().status(), "questionLength", question.length()));
+        return a;
+    }
+
+    private Answer answer(Session s, String question, LocalDate ref, Ctx ctx) {
+        // 1) Pessoas citadas: a política de acesso decide antes de qualquer leitura de dados
+        PersonRefs refs = personRefs(s, question);
+        if (refs.denied) {
+            return refusal("NOT_AUTHORIZED_PERSON", "Não posso fornecer informação sobre colaboradores fora do seu escopo. "
+                    + "Posso responder sobre si" + (s.role() == AppRole.EMPLOYEE ? "." : " e sobre os seus subordinados diretos."), s, ref, List.of());
+        }
+        Long target = refs.viewableOther;
+        // 2) Intenção fechada, ajustada ao role
+        Intent requested = IntentRouter.forRole(s.role(), IntentRouter.requested(question, target != null));
+        if (!IntentRouter.allowed(s.role(), requested)) {
+            return refusal("OUT_OF_SCOPE", "Essa pergunta está fora do que o seu perfil (" + s.role() + ") pode consultar. " + help(s.role()), s, ref, List.of());
+        }
+        if (requested == Intent.UNKNOWN) {
+            return new Answer("UNKNOWN", false, "Não percebi a pergunta. " + help(s.role()), Map.of(), List.of(), List.of(), scope(s), ref,
+                    new Narrator.Explanation(null, narrator.enabled() ? "SKIPPED" : "DISABLED"), List.of());
+        }
+        Built b = switch (requested) {
+            case PENDING_MANDATORY, NEXT_DEADLINE, MY_COMPLIANCE -> own(s, s.employeeId(), requested, ctx, true);
+            case PERSON_COMPLIANCE -> own(s, target, Intent.MY_COMPLIANCE, ctx, false);
+            case MY_RECOMMENDATIONS -> recommendations(s, ctx);
+            case TEAM_AT_RISK -> team(s, EmployeeStatus.AT_RISK, ctx);
+            case TEAM_NON_COMPLIANT -> team(s, EmployeeStatus.NON_COMPLIANT, ctx);
+            case TEAM_COMPLIANCE -> teamCompliance(s, ctx);
+            case BU_COMPLIANCE -> buCompliance(question, ctx);
+            case OVERDUE_TRAINING -> overdue(ctx);
+            case IFCAM_CHANGES -> ifcamChanges(ctx);
+            case KPIS -> kpiSummary(s, ctx);
+            case COURSE_SUGGESTION -> suggestions(question, ctx);
+            default -> throw new IllegalStateException();
+        };
+        Map<String, Object> modelFacts = stripPersonal(b.facts());
+        modelFacts.put("dadosIndisponiveis", List.copyOf(ctx.unavailable));   // o modelo só pode dizer "indisponível" se o sistema o marcou
+        Narrator.Explanation explanation = narrator.explain(question, modelFacts);
+        return new Answer(requested == Intent.MY_COMPLIANCE && target != null ? Intent.PERSON_COMPLIANCE.name() : requested.name(), false, b.text(), b.facts(),
+                ctx.unavailable, ctx.warnings, scope(s), ref, explanation, ctx.sources);
+    }
+
+    // ================================================================ intenções
+
+    private Built own(Session s, Long employeeId, Intent intent, Ctx ctx, boolean self) {
+        var d = compliance.employee(s, employeeId);   // aplica EmployeeAccess: nunca devolve alguém fora do escopo
+        ctx.sources.add(self ? "GET /api/compliance/me" : "GET /api/compliance/employees/{id}");
+        String who = self ? "Você" : ctx.c(d.fullName(), "fullName") == null ? "A pessoa" : ctx.c(d.fullName(), "fullName");
+        List<Obligation> pending = d.obligations().stream().filter(AssistantService::isPending).toList();
+        List<Map<String, Object>> items = pending.stream().limit(MAX_ITEMS).map(o -> item(o, ctx)).toList();
+        Map<String, Object> facts = new LinkedHashMap<>();
+        facts.put("employeeId", d.employeeId());
+        facts.put("status", label(d.status()));
+        facts.put("referenceDate", d.referenceDate());
+        long overdue = pending.stream().filter(o -> o.compliance() == ComplianceStatus.NON_COMPLIANT).count();
+        long atRisk = pending.stream().filter(o -> o.compliance() == ComplianceStatus.AT_RISK).count();
+        switch (intent) {
+            case PENDING_MANDATORY -> {
+                facts.put("pendingCount", pending.size());
+                facts.put("overdueCount", overdue);
+                facts.put("atRiskCount", atRisk);
+                facts.put("pending", items);
+                if (pending.isEmpty()) {
+                    return new Built(who + " não tem formações obrigatórias pendentes na data de referência " + fmt(d.referenceDate()) + ".", facts);
+                }
+                StringBuilder t = new StringBuilder(who + " tem " + pending.size() + " obrigação(ões) pendente(s) (" + overdue + " em atraso, " + atRisk + " em risco): ");
+                t.append(String.join("; ", items.stream().map(i -> i.get("title") + " (prazo " + (i.get("targetDate") == null ? "indisponível" : fmt((LocalDate) i.get("targetDate"))) + ")").toList())).append('.');
+                items.stream().filter(i -> i.get("targetDate") == null).forEach(i -> ctx.unavailable.add("targetDate:" + i.get("title")));
+                return new Built(t.toString(), facts);
+            }
+            case NEXT_DEADLINE -> {
+                var next = pending.stream().filter(o -> o.targetDate() != null && !o.targetDate().isBefore(d.referenceDate()))
+                        .min(Comparator.comparing(Obligation::targetDate).thenComparing(Obligation::title)).orElse(null);
+                facts.put("overdueCount", overdue);
+                if (next == null) {
+                    ctx.unavailable.add("nextDeadline");
+                    facts.put("nextDeadline", null);
+                    return new Built("Próximo prazo: indisponível, não há obrigações pendentes com prazo futuro."
+                            + (overdue > 0 ? " Há " + overdue + " obrigação(ões) já em atraso." : ""), facts);
+                }
+                facts.put("nextDeadline", item(next, ctx));
+                return new Built("O próximo prazo é " + fmt(next.targetDate()) + ", para «" + ctx.c(next.title(), "title") + "» (" + next.daysToTarget() + " dia(s))."
+                        + (overdue > 0 ? " Além disso, há " + overdue + " em atraso." : ""), facts);
+            }
+            default -> {
+                long ok = d.obligations().stream().filter(o -> o.compliance() == ComplianceStatus.COMPLIANT).count();
+                facts.put("obligations", d.obligations().size());
+                facts.put("compliant", ok);
+                facts.put("atRisk", atRisk);
+                facts.put("nonCompliant", overdue);
+                if (d.status() == EmployeeStatus.UNRESOLVED || d.status() == EmployeeStatus.NOT_APPLICABLE) {
+                    ctx.unavailable.add("complianceRate");
+                    facts.put("note", d.eligibility());
+                    return new Built("Estado de conformidade: " + label(d.status()) + ". Taxa indisponível: " + d.eligibility(), facts);
+                }
+                return new Built(who + (self ? " está" : " está") + " " + label(d.status()) + ": " + d.obligations().size() + " obrigação(ões), " + ok
+                        + " conforme(s), " + atRisk + " em risco, " + overdue + " em atraso.", facts);
+            }
+        }
+    }
+
+    private Built recommendations(Session s, Ctx ctx) {
+        ctx.sources.add("GET /api/assignments/me");
+        var recs = assignments.forEmployee(s, s.employeeId(), AssignmentType.RECOMMENDATION);
+        List<Map<String, Object>> items = recs.stream().limit(MAX_ITEMS).map(r -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("courseId", r.courseId());
+            m.put("title", ctx.c(r.courseTitle(), "title"));
+            m.put("assignedDate", r.assignedDate());
+            m.put("accepted", r.acceptedAt() != null);
+            return m;
+        }).toList();
+        Map<String, Object> facts = new LinkedHashMap<>();
+        facts.put("recommendations", items);
+        facts.put("count", recs.size());
+        if (recs.isEmpty()) {
+            ctx.unavailable.add("recommendations");
+            return new Built("Não tem recomendações de cursos neste momento. As recomendações não contam para a conformidade.", facts);
+        }
+        return new Built("Tem " + recs.size() + " recomendação(ões): " + String.join("; ", items.stream().map(i -> i.get("title") + (Boolean.TRUE.equals(i.get("accepted")) ? " (aceite)" : "")).toList())
+                + ". As recomendações não contam para a conformidade.", facts);
+    }
+
+    private Built team(Session s, EmployeeStatus status, Ctx ctx) {
+        ctx.sources.add("GET /api/compliance/employees?status=" + status.name());
+        var lines = compliance.lines(s, status, null, null);
+        List<Map<String, Object>> items = lines.stream().limit(MAX_ITEMS).map(l -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("employeeId", l.employeeId());
+            m.put("fullName", ctx.c(l.fullName(), "fullName"));
+            m.put("nextDeadline", l.nextDeadline());
+            m.put("atRisk", l.atRisk());
+            m.put("nonCompliant", l.nonCompliant());
+            return m;
+        }).toList();
+        Map<String, Object> facts = new LinkedHashMap<>();
+        facts.put("status", label(status));
+        facts.put("count", lines.size());
+        facts.put("people", items);
+        String name = status == EmployeeStatus.AT_RISK ? "At Risk" : "Non-Compliant";
+        if (lines.isEmpty()) {
+            return new Built("Nenhum subordinado direto está " + name + " na data de referência.", facts);
+        }
+        return new Built(lines.size() + " subordinado(s) direto(s) " + name + ": " + String.join("; ", items.stream().map(i -> i.get("fullName") + (i.get("nextDeadline") == null ? "" : " (próximo prazo " + fmt((LocalDate) i.get("nextDeadline")) + ")")).toList()) + ".", facts);
+    }
+
+    private Built teamCompliance(Session s, Ctx ctx) {
+        ctx.sources.add("GET /api/compliance/team");
+        var t = compliance.team(s);
+        Map<String, Object> facts = new LinkedHashMap<>();
+        facts.put("directReports", t.directReports());
+        facts.put("compliant", t.employees().compliant());
+        facts.put("atRisk", t.employees().atRisk());
+        facts.put("nonCompliant", t.employees().nonCompliant());
+        facts.put("unresolved", t.employees().unresolved());
+        facts.put("notApplicable", t.employees().notApplicable());
+        facts.put("employeeRate", rate(t.rates().employee()));
+        facts.put("obligationRate", rate(t.rates().obligation()));
+        facts.put("trainingRate", rate(t.rates().training()));
+        return new Built("A equipa tem " + t.directReports() + " subordinados diretos: " + t.employees().compliant() + " Compliant, " + t.employees().atRisk() + " At Risk, "
+                + t.employees().nonCompliant() + " Non-Compliant. Taxa por pessoa: " + t.rates().employee().display() + " (" + t.rates().employee().numerator() + "/" + t.rates().employee().denominator()
+                + "); por obrigação: " + t.rates().obligation().display() + "; por formação: " + t.rates().training().display() + ".", facts);
+    }
+
+    private Built buCompliance(String question, Ctx ctx) {
+        ctx.sources.add("GET /api/compliance/summary");
+        String q = IntentRouter.normalize(question);
+        String bu = hr.businessUnits().keySet().stream().filter(c -> Pattern.compile("\\b" + Pattern.quote(c.toLowerCase()) + "\\b").matcher(q).find()).findFirst().orElse(null);
+        var sum = compliance.company(null, null);
+        Map<String, Object> facts = new LinkedHashMap<>();
+        facts.put("referenceDate", sum.referenceDate());
+        if (bu != null) {
+            var r = sum.byBusinessUnit().get(bu);
+            if (r == null) {
+                ctx.unavailable.add("businessUnit:" + bu);
+                return new Built("Conformidade da BU " + bu + ": indisponível (sem pessoas ativas nessa BU).", facts);
+            }
+            facts.put("businessUnit", bu);
+            facts.put("employeeRate", rate(r.employee()));
+            facts.put("obligationRate", rate(r.obligation()));
+            facts.put("trainingRate", rate(r.training()));
+            return new Built("BU " + bu + ": taxa por pessoa " + r.employee().display() + " (" + r.employee().numerator() + "/" + r.employee().denominator() + "); por obrigação "
+                    + r.obligation().display() + " (" + r.obligation().numerator() + "/" + r.obligation().denominator() + ").", facts);
+        }
+        List<Map<String, Object>> list = new ArrayList<>();
+        sum.byBusinessUnit().forEach((k, r) -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("businessUnit", k);
+            m.put("employeeRate", rate(r.employee()));
+            m.put("obligationRate", rate(r.obligation()));
+            list.add(m);
+        });
+        facts.put("company", Map.of("employeeRate", rate(sum.rates().employee()), "obligationRate", rate(sum.rates().obligation())));
+        facts.put("businessUnits", list);
+        return new Built("Empresa: taxa por pessoa " + sum.rates().employee().display() + " (" + sum.rates().employee().numerator() + "/" + sum.rates().employee().denominator() + "). "
+                + "Por BU (pessoa): " + String.join("; ", sum.byBusinessUnit().entrySet().stream().map(e -> e.getKey() + " " + e.getValue().employee().display()).toList()) + ".", facts);
+    }
+
+    private Built overdue(Ctx ctx) {
+        ctx.sources.add("GET /api/compliance/trainings");
+        var all = compliance.trainings(1000).stream().filter(c -> c.overdue() > 0).sorted(Comparator.comparingLong(ComplianceQueryService.CourseLine::overdue).reversed()
+                .thenComparing(ComplianceQueryService.CourseLine::courseId)).toList();
+        long total = all.stream().mapToLong(ComplianceQueryService.CourseLine::overdue).sum();
+        List<Map<String, Object>> items = all.stream().limit(10).map(c -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("courseId", c.courseId());
+            m.put("title", ctx.c(c.title(), "title"));
+            m.put("overdue", c.overdue());
+            m.put("atRisk", c.atRisk());
+            return m;
+        }).toList();
+        Map<String, Object> facts = new LinkedHashMap<>();
+        facts.put("overdueObligations", total);
+        facts.put("coursesWithOverdue", all.size());
+        facts.put("topCourses", items);
+        if (all.isEmpty()) {
+            return new Built("Não há formações em atraso na data de referência.", facts);
+        }
+        return new Built("Há " + total + " obrigações de formação em atraso, em " + all.size() + " curso(s). Mais atrasados: "
+                + String.join("; ", items.stream().map(i -> i.get("title") + " (" + i.get("overdue") + ")").toList()) + ".", facts);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Built ifcamChanges(Ctx ctx) {
+        ctx.sources.add("GET /api/ifcam/runs");
+        var runs = ifcam.runs();
+        Map<String, Object> facts = new LinkedHashMap<>();
+        if (runs.isEmpty()) {
+            ctx.unavailable.add("ifcamRun");
+            return new Built("Alterações IFCAM: indisponível, ainda não houve nenhuma sincronização do diretório.", facts);
+        }
+        var run = ifcam.run(runs.get(0).runId());
+        Map<String, Object> counts = (Map<String, Object>) run.summary().get("counts");
+        Map<String, Object> exc = (Map<String, Object>) run.summary().get("exceptionsByCode");
+        facts.put("runId", run.runId());
+        facts.put("referenceDate", run.referenceDate());
+        facts.put("counts", counts);
+        facts.put("exceptionsByCode", exc);
+        return new Built("Última sincronização IFCAM (execução " + run.runId() + ", referência " + fmt(run.referenceDate()) + "): " + counts.get("added") + " adicionados, "
+                + counts.get("removed") + " removidos, " + counts.get("modifiedRows") + " linhas modificadas, " + counts.get("quarantined") + " em quarentena e "
+                + counts.get("exceptions") + " exceções" + (exc == null || exc.isEmpty() ? "." : " (" + String.join(", ", exc.entrySet().stream().map(e -> e.getKey() + " " + e.getValue()).toList()) + ")."), facts);
+    }
+
+    private Built kpiSummary(Session s, Ctx ctx) {
+        ctx.sources.add("GET /api/kpis");
+        var k = kpis.compute(s, new KpiService.Filter(null, null, null, null, null));
+        Map<String, Object> facts = new LinkedHashMap<>();
+        facts.put("scope", k.scope());
+        facts.put("from", k.from());
+        facts.put("to", k.to());
+        facts.put("activePeople", k.activePeople());
+        facts.put("trainingRequests", k.trainingRequests());
+        facts.put("approvedRequests", k.approvedRequests());
+        facts.put("implementedTrainings", k.implementedTrainings());
+        facts.put("implementationRate", k.implementationRate().display());
+        facts.put("totalTrainingHours", k.totalTrainingHours().total());
+        facts.put("averageTrainingHours", k.averageTrainingHours().display());
+        facts.put("distinctCourses", k.distinctCourses());
+        facts.put("individualParticipations", k.individualParticipations());
+        facts.put("employeeComplianceRate", rate(k.compliance().rates().employee()));
+        if (k.coverage().stream().anyMatch(c -> !c.coversInterval())) {
+            facts.put("coverageNote", "Os extratos não cobrem todo o intervalo: os totais são o observado, sem extrapolação.");
+        }
+        return new Built("Entre " + fmt(k.from()) + " e " + fmt(k.to()) + " (" + k.scope() + "): " + k.trainingRequests() + " pedidos, " + k.approvedRequests() + " aprovados, "
+                + k.implementedTrainings() + " implementados (taxa " + k.implementationRate().display() + "); " + k.totalTrainingHours().total().toPlainString() + " h observadas, média "
+                + k.averageTrainingHours().display() + " h por pessoa; " + k.distinctCourses() + " cursos distintos e " + k.individualParticipations() + " participações; "
+                + "conformidade por pessoa " + k.compliance().rates().employee().display() + "." + (facts.containsKey("coverageNote") ? " " + facts.get("coverageNote") : ""), facts);
+    }
+
+    private Built suggestions(String question, Ctx ctx) {
+        ctx.sources.add("GET /api/catalog/courses");
+        List<String> terms = java.util.Arrays.stream(IntentRouter.normalize(question).split("[^a-z0-9#+.]+")).filter(t -> t.length() >= 4 && !STOP.contains(t)).distinct().toList();
+        Map<String, Integer> hits = new LinkedHashMap<>();
+        Map<String, Course> byId = new LinkedHashMap<>();
+        for (String t : terms) {
+            for (Course c : catalog.search(new CatalogService.SearchCriteria(t, null, null, true), 0, 20).getContent()) {
+                hits.merge(c.getCourseId(), 1, Integer::sum);
+                byId.putIfAbsent(c.getCourseId(), c);
+            }
+        }
+        List<Course> ranked = byId.values().stream().sorted(Comparator.comparing((Course c) -> -hits.get(c.getCourseId())).thenComparing(Course::getTitle)).limit(5).toList();
+        Map<String, Object> facts = new LinkedHashMap<>();
+        facts.put("terms", terms);
+        facts.put("courses", ranked.stream().map(c -> courseFact(c, ctx)).toList());
+        if (ranked.isEmpty()) {
+            ctx.unavailable.add("catalogMatch");
+            return new Built(terms.isEmpty() ? "Indique um tema (por exemplo «cursos de Java») para eu procurar no catálogo."
+                    : "Nenhum curso ativo do catálogo corresponde a esse tema. Não invento sugestões fora do catálogo.", facts);
+        }
+        return new Built("Do catálogo ativo: " + String.join("; ", ranked.stream().map(c -> ctx.c(c.getTitle(), "title") + " (" + c.getProvider() + ", "
+                + (c.getExternalUrl() == null ? "URL indisponível" : c.getExternalUrl()) + ")").toList()) + ".", facts);
+    }
+
+    // ================================================================ perceções executivas (AT13)
+
+    public Insights insights(Session s) {
+        Ctx ctx = new Ctx();
+        var k = kpis.compute(s, new KpiService.Filter(null, null, null, null, null));
+        List<Insight> out = new ArrayList<>();
+        Map<String, Object> impl = new LinkedHashMap<>();
+        impl.put("trainingRequests", k.trainingRequests());
+        impl.put("approvedRequests", k.approvedRequests());
+        impl.put("implementedTrainings", k.implementedTrainings());
+        impl.put("implementationRate", k.implementationRate().display());
+        out.add(new Insight("IMPLEMENTATION", "Implementação dos pedidos aprovados",
+                k.approvedRequests() == 0 ? "Sem pedidos aprovados no intervalo: taxa de implementação indisponível (N/A)."
+                        : k.implementedTrainings() + " de " + k.approvedRequests() + " pedidos aprovados têm atividade ligada (taxa " + k.implementationRate().display() + ").",
+                impl, k.approvedRequests() > k.implementedTrainings() ? "Pedir evidência de atividade dos aprovados ainda sem implementação." : null, null));
+
+        var rates = k.compliance().rates();
+        Map<String, Object> comp = new LinkedHashMap<>();
+        comp.put("employeeRate", rate(rates.employee()));
+        comp.put("obligationRate", rate(rates.obligation()));
+        comp.put("nonCompliantPeople", k.compliance().employees().nonCompliant());
+        comp.put("atRiskPeople", k.compliance().employees().atRisk());
+        String compText = "Conformidade por pessoa " + rates.employee().display() + " (" + rates.employee().numerator() + "/" + rates.employee().denominator() + "); "
+                + k.compliance().employees().nonCompliant() + " pessoas Non-Compliant e " + k.compliance().employees().atRisk() + " At Risk.";
+        if (s.role() == AppRole.TRAINING) {
+            var worst = k.compliance().byBusinessUnit().entrySet().stream().filter(e -> e.getValue().employee().denominator() > 0)
+                    .min(Comparator.comparingDouble((Map.Entry<String, ComplianceQueryService.RatesView> e) -> e.getValue().employee().percent()).thenComparing(Map.Entry::getKey)).orElse(null);
+            if (worst != null) {
+                comp.put("lowestBusinessUnit", worst.getKey());
+                comp.put("lowestBusinessUnitRate", rate(worst.getValue().employee()));
+                compText += " A BU com a taxa por pessoa mais baixa é " + worst.getKey() + " (" + worst.getValue().employee().display() + ").";
+            }
+        }
+        out.add(new Insight("COMPLIANCE", "Conformidade", compText, comp,
+                s.role() == AppRole.MANAGER ? "Enviar lembretes (POST /api/assignments/reminders) aos subordinados At Risk e Non-Compliant." : "Priorizar as BU e os cursos com mais atrasos.", null));
+
+        if (s.role() == AppRole.TRAINING) {
+            compliance.trainings(1000).stream().filter(c -> c.overdue() > 0).max(Comparator.comparingLong(ComplianceQueryService.CourseLine::overdue).thenComparing(ComplianceQueryService.CourseLine::courseId, Comparator.reverseOrder()))
+                    .ifPresent(c -> {
+                        Map<String, Object> ev = new LinkedHashMap<>();
+                        ev.put("courseId", c.courseId());
+                        ev.put("overdue", c.overdue());
+                        ev.put("atRisk", c.atRisk());
+                        Course course = catalog.get(c.courseId());
+                        out.add(new Insight("TOP_OVERDUE_COURSE", "Curso com mais atrasos", "«" + ctx.c(c.title(), "title") + "» tem " + c.overdue() + " obrigações em atraso e " + c.atRisk() + " em risco.",
+                                ev, "Enviar lembretes e confirmar o prazo; o curso está no catálogo e a ligação é a registada.", courseFact(course, ctx)));
+                    });
+        } else {
+            var dl = compliance.teamDeadlines(s, 30);
+            Map<String, Object> ev = new LinkedHashMap<>();
+            ev.put("overdueObligations", dl.overdue().size());
+            ev.put("upcomingObligations", dl.upcoming().size());
+            ev.put("windowDays", dl.windowDays());
+            out.add(new Insight("TEAM_DEADLINES", "Prazos da equipa", dl.overdue().size() + " obrigações em atraso e " + dl.upcoming().size() + " a vencer nos próximos " + dl.windowDays() + " dias.", ev,
+                    "Acompanhar primeiro quem tem prazos a vencer.", null));
+        }
+        Map<String, Object> hrs = new LinkedHashMap<>();
+        hrs.put("totalTrainingHours", k.totalTrainingHours().total());
+        hrs.put("averageTrainingHours", k.averageTrainingHours().display());
+        hrs.put("distinctCourses", k.distinctCourses());
+        hrs.put("individualParticipations", k.individualParticipations());
+        out.add(new Insight("LEARNING_ACTIVITY", "Atividade de aprendizagem", k.totalTrainingHours().total().toPlainString() + " h observadas, " + k.individualParticipations()
+                + " participações em " + k.distinctCourses() + " cursos distintos; média " + k.averageTrainingHours().display() + " h por pessoa (inclui quem não tem atividade).", hrs, null, null));
+        for (var c : k.coverage()) {
+            if (!c.coversInterval()) {
+                Map<String, Object> ev = new LinkedHashMap<>();
+                ev.put("provider", c.provider());
+                ev.put("firstActivity", c.firstActivity());
+                ev.put("lastActivity", c.lastActivity());
+                out.add(new Insight("COVERAGE_" + c.provider(), "Cobertura limitada: " + c.provider(),
+                        "Os registos de " + c.provider() + " vão de " + fmt(c.firstActivity()) + " a " + fmt(c.lastActivity()) + ": não dá para inferir tendências anuais.", ev, null, null));
+            }
+        }
+        Map<String, Object> narr = new LinkedHashMap<>();
+        out.forEach(i -> narr.put(i.code(), i.evidence()));
+        return new Insights(k.to(), k.scope(), out, ctx.warnings, narrator.explain("Explica estes indicadores e sugere ações.", narr));
+    }
+
+    // ================================================================ apoio
+
+    private record PersonRefs(boolean denied, Long viewableOther) {
+    }
+
+    /** Pessoas citadas por email, id ou nome. Qualquer uma fora do escopo (ou inexistente) = recusa, sem confirmar se existe. */
+    private PersonRefs personRefs(Session s, String question) {
+        Set<Long> ids = new HashSet<>();
+        boolean unresolved = false;
+        Matcher m = EMAIL.matcher(question);
+        while (m.find()) {
+            var r = identity.resolve(m.group());
+            if (r.employeeId() != null && r.status() == IdentityResolver.Status.FOUND) {
+                ids.add(r.employeeId());
+            } else {
+                unresolved = true;
+            }
+        }
+        var people = hr.all();
+        Set<Long> known = new HashSet<>();
+        people.forEach(p -> known.add(p.employeeId()));
+        Matcher idm = ID_REF.matcher(question);
+        while (idm.find()) {
+            long id = Long.parseLong(idm.group(1));
+            if (known.contains(id)) {
+                ids.add(id);
+            } else {
+                unresolved = true;
+            }
+        }
+        String nq = " " + IntentRouter.normalize(question) + " ";
+        for (var p : people) {
+            String n = IntentRouter.normalize(p.fullName());
+            if (n.contains(" ") && nq.contains(" " + n + " ")) {
+                ids.add(p.employeeId());
+            }
+        }
+        ids.remove(s.employeeId());
+        if (ids.isEmpty() && !unresolved) {
+            return new PersonRefs(false, null);
+        }
+        if (unresolved && s.role() != AppRole.TRAINING) {
+            return new PersonRefs(true, null);
+        }
+        Long viewable = null;
+        for (Long id : ids) {
+            if (!access.canView(s, id)) {
+                return new PersonRefs(true, null);
+            }
+            if (viewable == null || id < viewable) {
+                viewable = id;
+            }
+        }
+        return new PersonRefs(false, viewable);
+    }
+
+    private Answer refusal(String code, String text, Session s, LocalDate ref, List<String> warnings) {
+        return new Answer(code, true, text, Map.of(), List.of(), warnings, scope(s), ref, new Narrator.Explanation(null, "SKIPPED"), List.of());
+    }
+
+    private static String help(AppRole role) {
+        return switch (role) {
+            case EMPLOYEE -> "Posso responder sobre as suas formações obrigatórias pendentes, o próximo prazo, a sua conformidade e as suas recomendações, e sugerir cursos do catálogo.";
+            case MANAGER -> "Posso responder sobre a sua conformidade e a dos seus subordinados diretos (em risco, não conformes, conformidade da equipa), os KPIs da equipa e sugerir cursos do catálogo.";
+            default -> "Posso responder sobre a conformidade por BU, as formações em atraso, as alterações e exceções do IFCAM, os KPIs e sugerir cursos do catálogo.";
+        };
+    }
+
+    private static String scope(Session s) {
+        return switch (s.role()) {
+            case EMPLOYEE -> "SELF";
+            case MANAGER -> "TEAM";
+            default -> "COMPANY";
+        };
+    }
+
+    private static boolean isPending(Obligation o) {
+        return o.isCertification() ? o.compliance() != ComplianceStatus.COMPLIANT : o.trainingStatus() != TrainingStatus.COMPLETED;
+    }
+
+    private static Map<String, Object> item(Obligation o, Ctx ctx) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("title", ctx.c(o.title(), "title"));
+        m.put(o.isCertification() ? "certificationId" : "courseId", o.isCertification() ? o.certificationId() : o.courseId());
+        m.put("targetDate", o.targetDate());
+        m.put("trainingStatus", o.trainingStatus() == null ? null : o.trainingStatus().name());
+        m.put("compliance", o.compliance().name());
+        m.put("daysToTarget", o.daysToTarget());
+        return m;
+    }
+
+    private Map<String, Object> courseFact(Course c, Ctx ctx) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("courseId", c.getCourseId());
+        m.put("title", ctx.c(c.getTitle(), "title"));
+        m.put("provider", c.getProvider().name());
+        m.put("category", c.getCategory());
+        m.put("durationHours", c.getDurationHours());
+        m.put("costEur", c.getCostEur());
+        m.put("externalUrl", c.getExternalUrl());   // só o URL registado no catálogo; nunca um inventado
+        if (c.getExternalUrl() == null) {
+            ctx.unavailable.add("externalUrl:" + c.getCourseId());
+        }
+        return m;
+    }
+
+    private static Map<String, Object> rate(ComplianceQueryService.RateView r) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("numerator", r.numerator());
+        m.put("denominator", r.denominator());
+        m.put("display", r.display());
+        return m;
+    }
+
+    /** Ao modelo só vão factos do escopo, sem nomes nem emails (o texto oficial com nomes nunca passa por ele). */
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> stripPersonal(Map<String, Object> facts) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        facts.forEach((k, v) -> {
+            if (k.equals("fullName") || k.equals("email") || k.equals("name")) {
+                return;
+            }
+            if (k.equals("daysToTarget")) {
+                // Um número negativo é fácil de ler ao contrário: ao modelo diz-se a situação por extenso.
+                if (v instanceof Number n) {
+                    long d = n.longValue();
+                    out.put("situacaoDoPrazo", d < 0 ? "EM ATRASO há " + (-d) + " dia(s)" : d == 0 ? "vence HOJE" : "faltam " + d + " dia(s)");
+                }
+                return;
+            }
+            out.put(k, strip(v));
+        });
+        return out;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Object strip(Object v) {
+        if (v instanceof Map<?, ?> m) {
+            return stripPersonal((Map<String, Object>) m);
+        }
+        if (v instanceof List<?> l) {
+            return l.stream().map(AssistantService::strip).toList();
+        }
+        return v;
+    }
+
+    private static String label(EmployeeStatus s) {
+        return switch (s) {
+            case COMPLIANT -> "Compliant";
+            case AT_RISK -> "At Risk";
+            case NON_COMPLIANT -> "Non-Compliant";
+            case UNRESOLVED -> "Unresolved";
+            case NOT_APPLICABLE -> "Not Applicable";
+        };
+    }
+
+    private static String fmt(LocalDate d) {
+        return d == null ? "indisponível" : DATE.format(d);
+    }
+}

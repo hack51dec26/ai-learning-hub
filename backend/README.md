@@ -161,6 +161,15 @@ Fase 7:
 | `GET /api/audit/me` | qualquer | o histórico das próprias ações |
 | `GET /api/ifcam/trace?externalId&field&runId` | TRAINING | campo IFCAM → anterior → RH → movimento → exportado |
 
+Fase 8 (assistente de IA):
+
+| Endpoint | Role | Função |
+|---|---|---|
+| `POST /api/assistant/ask` `{"question": "…"}` | EMPLOYEE, MANAGER, TRAINING | responde só com dados do escopo do role; `answer` determinístico + `facts`, `unavailable`, `warnings`, `explanation` (modelo, opcional) |
+| `GET /api/assistant/insights` | TRAINING (empresa), MANAGER (equipa) | perceções com evidência dos mesmos KPIs/painéis e ação sugerida |
+
+IA opcional e **local**: modelo no Ollama (container `ai-learning-hub-ollama`, só em `127.0.0.1`) falado via LangChain4j. Ligar com `KLX_AI_ENABLED=true` no `.env`, `scripts/ollama-pull.sh` (uma vez) e `docker compose --profile ai up -d --build api`; modelo em `KLX_AI_MODEL` (por defeito `qwen2.5:7b-instruct`), tempo limite em `KLX_AI_TIMEOUT_SECONDS`. Desligado, nada muda e nada sai da aplicação.
+
 Exemplo (IFCAM): `curl -H 'X-Session-Email: pedro.almeida.luar.00030@example.invalid' -H 'X-Session-Role: TRAINING' -F 'file=@data/20261118_Extract_IFCAM - Copia.csv' localhost:8080/api/imports/ifcam`.
 Depois de importar, `scripts/baseline.sh restore` repõe o estado inicial.
 

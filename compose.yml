@@ -31,6 +31,12 @@ services:
     environment:
       # Spring lê cada arquivo de /run/secrets como uma propriedade (DB_URL, DB_USER, DB_PASSWORD)
       SPRING_CONFIG_IMPORT: "optional:configtree:/run/secrets/"
+      # Assistente de IA (opcional, desligado por defeito): modelo LOCAL no Ollama, sem chaves nem chamadas externas.
+      # Ligar: KLX_AI_ENABLED=true no .env e `docker compose --profile ai up -d`.
+      KLX_AI_ENABLED: ${KLX_AI_ENABLED:-false}
+      KLX_AI_BASE_URL: ${KLX_AI_BASE_URL:-http://ollama:11434}
+      KLX_AI_MODEL: ${KLX_AI_MODEL:-qwen2.5:7b-instruct}
+      KLX_AI_TIMEOUT_SECONDS: ${KLX_AI_TIMEOUT_SECONDS:-120}
     secrets:
       - source: db_url
         target: DB_URL
@@ -52,6 +58,26 @@ services:
     ports:
       - "80:80"
 
+  # Modelo de linguagem LOCAL (AT12). Só arranca com `--profile ai`. A porta fica presa a 127.0.0.1: nada é exposto à rede.
+  # O modelo é descarregado uma vez (`scripts/ollama-pull.sh`) para o volume e depois corre sem internet.
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ai-learning-hub-ollama
+    profiles: ["ai"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${OLLAMA_PORT:-11434}:11434"
+    volumes:
+      - ollama-models:/root/.ollama
+    environment:
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30m}   # mantém o modelo na RAM entre perguntas
+      OLLAMA_NUM_PARALLEL: "1"
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
 secrets:
   db_url:
     environment: DB_URL
@@ -62,3 +88,4 @@ secrets:
 
 volumes:
   pgdata:
+  ollama-models:
